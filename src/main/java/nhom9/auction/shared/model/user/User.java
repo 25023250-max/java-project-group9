@@ -1,4 +1,4 @@
-package main.java.nhom9.auction.shared.model.user;
+package nhom9.auction.shared.model.user;
 
 import java.io.Serializable;
 
