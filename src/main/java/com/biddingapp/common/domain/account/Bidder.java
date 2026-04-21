@@ -1,9 +1,12 @@
-package main.java.nhom9.auction.shared.model.user;
+package com.biddingapp.common.domain.account;
 
 import java.io.Serializable;
 
-public class User implements Serializable {
-    
+/**
+ * Represents a person participating in auctions
+ */
+public class Bidder implements Serializable {
+
     private static final long serialVersionUID = 1L;
 
     private int id;
@@ -11,16 +14,18 @@ public class User implements Serializable {
     private String password;
     private String fullName;
     private String role;
+    private double balance; // Amount of money available for bidding
 
-    public User() {
+    public Bidder() {
     }
 
-    public User(int id, String username, String password, String fullName, String role) {
+    public Bidder(int id, String username, String password, String fullName, String role, double balance) {
         this.id = id;
         this.username = username;
         this.password = password;
         this.fullName = fullName;
         this.role = role;
+        this.balance = balance;
     }
 
     public int getId() {
@@ -63,13 +68,22 @@ public class User implements Serializable {
         this.role = role;
     }
 
+    public double getBalance() {
+        return balance;
+    }
+
+    public void setBalance(double balance) {
+        this.balance = balance;
+    }
+
     @Override
     public String toString() {
-        return "User{" +
+        return "Bidder{" +
                 "id=" + id +
                 ", username='" + username + '\'' +
                 ", fullName='" + fullName + '\'' +
                 ", role='" + role + '\'' +
+                ", balance=" + balance +
                 '}';
     }
 }
