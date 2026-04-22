@@ -1,4 +1,4 @@
-package nhom9.domain;
+package nhom9.domain.auction;
 
 import java.time.LocalDateTime;
 
@@ -11,7 +11,7 @@ public abstract class BaseEntity {
     }
 
     public BaseEntity(int id, LocalDateTime createdAt) {
-        this.id = id;//
+        this.id = id;
         this.createdAt = createdAt;
     }
 

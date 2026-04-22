@@ -1,8 +1,8 @@
-package nhom9.domain;
+package nhom9.domain.auction;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.List;//
 
 public class Auction extends BaseEntity {
     private int itemId;

@@ -1,4 +1,4 @@
-package nhom9.domain;
+package nhom9.domain.auction;
 
 import java.time.LocalDateTime;
 
@@ -13,7 +13,7 @@ public class BidRecord extends BaseEntity {
     }
 
     public BidRecord(int auctionId, int bidderId, double bidAmount) {
-        this.auctionId = auctionId;//
+        this.auctionId = auctionId;
         this.bidderId = bidderId;
         this.bidAmount = bidAmount;
         this.bidTime = LocalDateTime.now();
