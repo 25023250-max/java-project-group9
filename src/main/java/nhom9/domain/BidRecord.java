@@ -13,7 +13,7 @@ public class BidRecord extends BaseEntity {
     }
 
     public BidRecord(int auctionId, int bidderId, double bidAmount) {
-        this.auctionId = auctionId;
+        this.auctionId = auctionId;//
         this.bidderId = bidderId;
         this.bidAmount = bidAmount;
         this.bidTime = LocalDateTime.now();
