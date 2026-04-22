@@ -20,7 +20,7 @@ public class Auction extends BaseEntity {
 
     public Auction() {
         this.bidHistory = new ArrayList<>();
-        this.status = "PENDING";//
+        this.status = "PENDING";
     }
 
     // Các Getter và Setter
