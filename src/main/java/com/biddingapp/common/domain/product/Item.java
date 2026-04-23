@@ -1,45 +1,23 @@
 package com.biddingapp.common.domain.product;
 
-public abstract class Item {
-    private String id;
+import com.biddingapp.common.domain.BaseEntity;
+
+public abstract class Item extends BaseEntity {
     private String name;
-    private String description;
-    private double startPrice;
-    private double currentPrice;
+    private double startingPrice;
 
-    public Item(String id, String name, String description, double startPrice) {
-        this.id = id;
+    public Item() {}
+
+    public Item(String name, double startingPrice) {
+        super();
         this.name = name;
-        this.description = description;
-        this.startPrice = startPrice;
-        this.currentPrice = startPrice;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public double getStartPrice() {
-        return startPrice;
-    }
-
-    public double getCurrentPrice() {
-        return currentPrice;
-    }
-
-    public void setCurrentPrice(double currentPrice) {
-        this.currentPrice = currentPrice;
-    }
-
-    public String getDescription() {
-        return description;
+        this.startingPrice = startingPrice;
     }
 
     public abstract String getCategory();
-
     public abstract void displayInfo();
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public double getStartingPrice() { return startingPrice; }
+    public void setStartingPrice(double startingPrice) { this.startingPrice = startingPrice; }
 }

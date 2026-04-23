@@ -1,58 +1,15 @@
 package com.biddingapp.common.domain.account;
 
-interface Account {
-    double getBalance();
-}
+public class Admin extends User {
+    private int roleLevel;
 
-class CheckAccount implements Account {
-    private double balance;
+    public Admin() {}
 
-    public CheckAccount(double balance) {
-        this.balance = balance;
+    public Admin(String username, String password, double balance, int roleLevel) {
+        super(username, password, balance, Role.ADMIN);
+        this.roleLevel = roleLevel;
     }
 
-    @Override
-    public double getBalance() {
-        return this.balance;
-    }
-}
-
-class SavingAccount {
-    private double savingBalance;
-
-    public SavingAccount(double balance) {
-        this.savingBalance = balance;
-    }
-
-    public double getSavingBalance() {
-        return this.savingBalance;
-    }
-}
-
-class AccountAdapter implements Account {
-    private SavingAccount savingAccount;
-
-    public AccountAdapter(SavingAccount savingAccount) {
-        this.savingAccount = savingAccount;
-    }
-
-    @Override
-    public double getBalance() {
-        return savingAccount.getSavingBalance();
-    }
-}
-
-public class Admin {
-    public static void main(String[] args) {
-        Account myCheckAcc = new CheckAccount(1000.0);
-
-        SavingAccount mySavingAcc = new SavingAccount(5000.0);
-        Account myAdaptedAcc = new AccountAdapter(mySavingAcc);
-
-        System.out.println("CheckAccount: " + myCheckAcc.getBalance());
-        System.out.println("SavingAccount: " + myAdaptedAcc.getBalance());
-
-        double total = myCheckAcc.getBalance() + myAdaptedAcc.getBalance();
-        System.out.println("Total: " + total);
-    }
+    public int getRoleLevel() { return roleLevel; }
+    public void setRoleLevel(int roleLevel) { this.roleLevel = roleLevel; }
 }
