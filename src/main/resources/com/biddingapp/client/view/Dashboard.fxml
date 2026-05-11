@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<AnchorPane prefHeight="655.0" prefWidth="1166.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.biddingapp.client.view.HelloController">
+   <children>
+      <BorderPane layoutX="103.0" layoutY="11.0" prefHeight="275.0" prefWidth="993.0">
+         <top>
+            <HBox alignment="CENTER" prefHeight="55.0" prefWidth="861.0" BorderPane.alignment="CENTER">
+               <children>
+                  <Label alignment="CENTER" prefHeight="81.0" prefWidth="449.0" text="HỆ THỐNG ĐẤU GIÁ TRỰC TUYẾN">
+                     <font>
+                        <Font name="System Bold" size="26.0" />
+                     </font>
+                  </Label>
+               </children>
+            </HBox>
+         </top>
+         <right>
+            <VBox prefHeight="180.0" prefWidth="197.0" spacing="15.0" BorderPane.alignment="CENTER">
+               <children>
+                  <TextField fx:id="txtBidAmount" alignment="CENTER" promptText="SỐ TIỀN MUỐN ĐẤU " />
+                  <Button fx:id="btnPlaceBid" mnemonicParsing="false" onAction="#onPlaceBidClick" prefHeight="27.0" prefWidth="116.0" text="ĐẤU GIÁ NGAY" />
+                  <Button fx:id="btnLeave" mnemonicParsing="false" onAction="#onLeaveClick" text="THOÁT SÀN" />
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+               </padding>
+            </VBox>
+         </right>
+         <center>
+            <HBox alignment="TOP_CENTER" layoutX="1.0" layoutY="160.0" prefHeight="220.0" prefWidth="695.0" spacing="10.0" BorderPane.alignment="CENTER">
+               <children>
+                  <TextField fx:id="txtName" alignment="CENTER" promptText="TÊN SẢN PHẨM" />
+                  <TextField fx:id="txtPrice" prefHeight="0.0" prefWidth="145.0" promptText="GIÁ BÁN " />
+                  <TextField fx:id="txtTime" promptText="THỜI GIAN CÒN LẠI" />
+                  <Button mnemonicParsing="false" onAction="#onAddProduct" prefHeight="25.0" prefWidth="139.0" text="THÊM SẢN PHẨM" textAlignment="CENTER" />
+               </children>
+            </HBox>
+         </center>
+      </BorderPane>
+      <TableView fx:id="auctionTable" layoutX="57.0" layoutY="202.0" prefHeight="453.0" prefWidth="746.0">
+        <columns>
+          <TableColumn fx:id="colName" prefWidth="121.0" text="TÊN SẢN PHẨM" />
+          <TableColumn fx:id="colPrice" prefWidth="117.0" text="GIÁ HIỆN TẠI" />
+            <TableColumn fx:id="colTime" prefWidth="142.0" text="THỜI GIAN CÒN LẠI" />
+        </columns>
+      </TableView>
+      <ListView fx:id="lvHistory" layoutX="806.0" layoutY="201.0" prefHeight="453.0" prefWidth="354.0" />
+   </children>
+</AnchorPane>
