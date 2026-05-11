@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.text.Font?>
+
+<AnchorPane prefHeight="650.0" prefWidth="450.0" style="-fx-background-color: #f4f7f6;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.biddingapp.client.view.RegisterController">
+    <children>
+        <VBox alignment="CENTER" layoutX="40.0" layoutY="30.0" prefWidth="370.0" style="-fx-background-color: white; -fx-background-radius: 15; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 10, 0, 0, 5);">
+            <padding>
+                <Insets bottom="30.0" left="30.0" right="30.0" top="30.0" />
+            </padding>
+            <children>
+                <Label text="ĐĂNG KÝ TÀI KHOẢN" textFill="#2c3e50">
+                    <font>
+                        <Font name="System Bold" size="22.0" />
+                    </font>
+                    <VBox.margin>
+                        <Insets bottom="5.0" />
+                    </VBox.margin>
+                </Label>
+
+                <Label text="Tham gia sàn đấu giá ngay hôm nay" textFill="#7f8c8d">
+                    <font>
+                        <Font size="13.0" />
+                    </font>
+                    <VBox.margin>
+                        <Insets bottom="25.0" />
+                    </VBox.margin>
+                </Label>
+
+                <VBox spacing="12.0">
+                    <children>
+                        <VBox spacing="5.0">
+                            <children>
+                                <Label text="Họ và tên" textFill="#34495e">
+                                    <font>
+                                        <Font name="System Bold" size="12.0" />
+                                    </font>
+                                </Label>
+                                <TextField fx:id="txtFullName" prefHeight="38.0" promptText="VD: Nguyễn Văn A" style="-fx-background-color: white; -fx-border-color: #dcdde1; -fx-border-radius: 5;" />
+                            </children>
+                        </VBox>
+
+                        <VBox spacing="5.0">
+                            <children>
+                                <Label text="Email" textFill="#34495e">
+                                    <font>
+                                        <Font name="System Bold" size="12.0" />
+                                    </font>
+                                </Label>
+                                <TextField fx:id="txtEmail" prefHeight="38.0" promptText="example@gmail.com" style="-fx-background-color: white; -fx-border-color: #dcdde1; -fx-border-radius: 5;" />
+                            </children>
+                        </VBox>
+
+                        <VBox spacing="5.0">
+                            <children>
+                                <Label text="Tên đăng nhập" textFill="#34495e">
+                                    <font>
+                                        <Font name="System Bold" size="12.0" />
+                                    </font>
+                                </Label>
+                                <TextField fx:id="txtUsername" prefHeight="38.0" promptText="Tên dùng để đăng nhập" style="-fx-background-color: white; -fx-border-color: #dcdde1; -fx-border-radius: 5;" />
+                            </children>
+                        </VBox>
+
+                        <VBox spacing="5.0">
+                            <children>
+                                <Label text="Mật khẩu" textFill="#34495e">
+                                    <font>
+                                        <Font name="System Bold" size="12.0" />
+                                    </font>
+                                </Label>
+                                <PasswordField fx:id="txtPassword" prefHeight="38.0" promptText="Ít nhất 6 ký tự" style="-fx-background-color: white; -fx-border-color: #dcdde1; -fx-border-radius: 5;" />
+                            </children>
+                        </VBox>
+
+                        <VBox spacing="5.0">
+                            <children>
+                                <Label text="Bạn muốn tham gia với vai trò?" textFill="#34495e">
+                                    <font>
+                                        <Font name="System Bold" size="12.0" />
+                                    </font>
+                                </Label>
+                                <ComboBox fx:id="cbRole" prefHeight="38.0" prefWidth="310.0" promptText="-- Chọn vai trò --" style="-fx-background-color: white; -fx-border-color: #dcdde1; -fx-border-radius: 5;" />
+                            </children>
+                        </VBox>
+                    </children>
+                </VBox>
+
+                <Button fx:id="btnRegister" mnemonicParsing="false" onAction="#onRegisterClick" prefHeight="40.0" prefWidth="310.0" style="-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-background-radius: 5; -fx-cursor: hand; -fx-font-weight: bold;" text="TẠO TÀI KHOẢN">
+                    <font>
+                        <Font size="14.0" />
+                    </font>
+                    <VBox.margin>
+                        <Insets top="25.0" />
+                    </VBox.margin>
+                </Button>
+
+                <HBox alignment="CENTER" spacing="5.0">
+                    <VBox.margin>
+                        <Insets top="15.0" />
+                    </VBox.margin>
+                    <children>
+                        <Label text="Đã có tài khoản?" textFill="#7f8c8d" />
+                        <Hyperlink fx:id="linkLogin" onAction="#onLoginClick" text="Đăng nhập ngay" textFill="#3498db" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</AnchorPane>
