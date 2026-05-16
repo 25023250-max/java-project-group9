@@ -132,7 +132,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>com.biddingapp.client.view.LoginUI</mainClass>
+                    <mainClass>com.biddingapp/com.biddingapp.client.view.Launcher</mainClass>
                 </configuration>
             </plugin>
         </plugins>

@@ -26,48 +26,56 @@ public class RegisterController {
     @FXML
     private void onRegisterClick() {
         // 1. Lấy dữ liệu từ các ô nhập
-        String user = txtUsername.getText();
+        String fullName = txtFullName.getText().trim();
+        String email = txtEmail.getText().trim();
+        String user = txtUsername.getText().trim();
+        String pass = txtPassword.getText().trim();
         String role = cbRole.getValue();
 
-        if (user.isEmpty() || role == null) {
-            System.out.println("Vui lòng điền đủ thông tin!");
+        // 2. Validate đầy đủ thông tin
+        if (user.isEmpty() || pass.isEmpty() || fullName.isEmpty() || role == null) {
+            showAlert("Thông báo", "Vui lòng điền đủ thông tin!");
             return;
         }
 
-        // 2. Chỗ này sau này ông sẽ gọi code gửi lên Server
+        // 3. Gửi thông tin đăng ký lên Server
+        if (Launcher.socketClient != null) {
+            Launcher.socketClient.send("REGISTER;" + user + ";" + pass + ";" + fullName + ";" + email + ";" + role);
+        }
+
         System.out.println("Đăng ký thành công cho: " + user + " với vai trò: " + role);
 
-        // 3. Đăng ký xong thì tự động chuyển về trang Login
+        // 4. Đăng ký xong thì tự động chuyển về trang Login
         switchToLogin();
     }
 
     @FXML
     private void onLoginClick() {
-        try {
-            String path = "/com/biddingapp/client/view/Login-View.fxml";
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(path));
-
-            Parent root = loader.load();
-            Stage stage = (Stage) btnRegister.getScene().getWindow(); // btnRegister là cái ID nút bấm bên trang đăng ký
-            stage.setScene(new Scene(root));
-            stage.setTitle("Đăng nhập");
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        switchToLogin();
     }
 
     private void switchToLogin() {
         try {
-            // Nạp file Login-View.fxml
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/biddingapp/client/view/fxml/Login-View.fxml"));
+            // Đường dẫn đúng — file FXML nằm trực tiếp trong thư mục view, KHÔNG có /fxml/
+            String path = "/com/biddingapp/client/view/Login-View.fxml";
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(path));
             Parent root = loader.load();
 
-            // Lấy Stage hiện tại và đổi Scene
             Stage stage = (Stage) btnRegister.getScene().getWindow();
             stage.setScene(new Scene(root));
             stage.setTitle("Đăng nhập");
+            stage.centerOnScreen();
         } catch (IOException e) {
             e.printStackTrace();
+            showAlert("Lỗi", "Không thể chuyển về trang đăng nhập!");
         }
+    }
+
+    private void showAlert(String title, String content) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(content);
+        alert.showAndWait();
     }
 }

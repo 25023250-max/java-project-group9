@@ -1,110 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.*?>
-<?import javafx.scene.chart.*?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.image.*?>
-<?import javafx.scene.layout.*?>
-<?import javafx.scene.text.*?>
+<?import javafx.scene.layout.BorderPane?>
 
-<BorderPane prefHeight="800.0" prefWidth="1250.0" style="-fx-background-color: #f0f2f5;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.biddingapp.client.view.SellerController">
-
-    <left>
-        <VBox prefWidth="250.0" spacing="5.0" style="-fx-background-color: #1a202c; -fx-padding: 20 10 20 10;">
-            <Label text="SELLER HUB PRO" textFill="#63b3ed">
-                <font><Font name="System Bold" size="22.0" /></font>
-                <VBox.margin><Insets bottom="30.0" left="10.0" /></VBox.margin>
-            </Label>
-            <Button fx:id="btnDashboard" alignment="BASELINE_LEFT" maxWidth="Infinity" onAction="#showDashboard" prefHeight="50.0" style="-fx-background-color: #2d3748; -fx-text-fill: white; -fx-background-radius: 8; -fx-cursor: hand;" text="📊  Bảng điều khiển" />
-            <Button fx:id="btnPostProduct" alignment="BASELINE_LEFT" maxWidth="Infinity" onAction="#showPostProduct" prefHeight="50.0" style="-fx-background-color: transparent; -fx-text-fill: #a0aec0; -fx-cursor: hand;" text="➕  Đăng sản phẩm mới" />
-            <Button fx:id="btnMyProducts" alignment="BASELINE_LEFT" maxWidth="Infinity" onAction="#showMyProducts" prefHeight="50.0" style="-fx-background-color: transparent; -fx-text-fill: #a0aec0; -fx-cursor: hand;" text="📦  Quản lý kho &amp; Người thắng" />
-            <Region VBox.vgrow="ALWAYS" />
-            <Separator opacity="0.1" />
-            <Button onAction="#onLogoutClick" maxWidth="Infinity" prefHeight="45.0" style="-fx-background-color: #e53e3e; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8;" text="ĐĂNG XUẤT" />
-        </VBox>
-    </left>
-
-    <center>
-        <StackPane fx:id="contentArea" style="-fx-padding: 20;">
-
-            <VBox fx:id="paneDashboard" spacing="25.0">
-                <Label text="Thống kê kinh doanh" style="-fx-font-size: 26px; -fx-font-weight: bold;" />
-                <HBox spacing="20">
-                    <VBox prefWidth="300" style="-fx-background-color: white; -fx-padding: 25; -fx-background-radius: 15; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 10, 0, 0, 5);">
-                        <Label text="Tổng doanh thu" textFill="#718096" />
-                        <Label fx:id="lblTotalRevenue" text="150,000,000 VNĐ" style="-fx-font-size: 24px; -fx-font-weight: bold;" textFill="#2f855a" />
-                    </VBox>
-                    <VBox prefWidth="300" style="-fx-background-color: white; -fx-padding: 25; -fx-background-radius: 15; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 10, 0, 0, 5);">
-                        <Label text="Sản phẩm đang đấu giá" textFill="#718096" />
-                        <Label fx:id="lblActiveCount" text="0" style="-fx-font-size: 24px; -fx-font-weight: bold;" textFill="#3182ce" />
-                    </VBox>
-                </HBox>
-                <VBox style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 15;" VBox.vgrow="ALWAYS">
-                    <Label text="Biểu đồ tăng trưởng giá" style="-fx-font-weight: bold;" />
-                    <LineChart fx:id="revenueChart">
-                        <xAxis><CategoryAxis side="BOTTOM" /></xAxis>
-                        <yAxis><NumberAxis side="LEFT" /></yAxis>
-                    </LineChart>
-                </VBox>
-            </VBox>
-
-            <VBox fx:id="panePostProduct" spacing="20.0" visible="false" style="-fx-background-color: white; -fx-padding: 30; -fx-background-radius: 15;">
-                <Label text="Chi tiết sản phẩm đấu giá" style="-fx-font-size: 22px; -fx-font-weight: bold;" />
-                <HBox spacing="40">
-                    <GridPane hgap="15" vgap="20" HBox.hgrow="ALWAYS">
-                        <Label text="Tên sản phẩm:" GridPane.rowIndex="0" GridPane.columnIndex="0" />
-                        <TextField fx:id="txtProductName" prefHeight="35" GridPane.rowIndex="0" GridPane.columnIndex="1" />
-                        <Label text="Giá khởi điểm:" GridPane.rowIndex="1" GridPane.columnIndex="0" />
-                        <TextField fx:id="txtStartPrice" prefHeight="35" GridPane.rowIndex="1" GridPane.columnIndex="1" />
-                        <Label text="Bước giá tối thiểu:" GridPane.rowIndex="2" GridPane.columnIndex="0" />
-                        <TextField fx:id="txtBidStep" prefHeight="35" GridPane.rowIndex="2" GridPane.columnIndex="1" />
-                        <Label text="Thời gian (Phút):" GridPane.rowIndex="3" GridPane.columnIndex="0" />
-                        <TextField fx:id="txtDuration" prefHeight="35" GridPane.rowIndex="3" GridPane.columnIndex="1" />
-                    </GridPane>
-                    <VBox alignment="TOP_CENTER" spacing="10">
-                        <StackPane style="-fx-border-color: #cbd5e0; -fx-border-width: 2; -fx-border-style: dashed; -fx-border-radius: 10; -fx-background-color: #f7fafc;" prefHeight="220" prefWidth="220">
-                            <ImageView fx:id="imgPreview" fitHeight="200" fitWidth="200" preserveRatio="true" />
-                            <Label fx:id="lblImagePlaceholder" text="Chưa có ảnh" textFill="#a0aec0" />
-                        </StackPane>
-                        <Button onAction="#onChooseImageClick" style="-fx-background-color: #4a5568; -fx-text-fill: white;" text="Chọn ảnh sản phẩm" />
-                    </VBox>
-                </HBox>
-                <Button onAction="#onPostProductClick" prefHeight="50.0" prefWidth="250.0" style="-fx-background-color: #38a169; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 16px; -fx-background-radius: 10;" text="PHÁT HÀNH ĐẤU GIÁ" />
-            </VBox>
-
-            <VBox fx:id="paneMyProducts" spacing="20.0" visible="false" style="-fx-background-color: white; -fx-padding: 25; -fx-background-radius: 15;">
-                <HBox spacing="20" VBox.vgrow="ALWAYS">
-                    <VBox spacing="10" HBox.hgrow="ALWAYS">
-                        <Label text="Danh sách sản phẩm" style="-fx-font-size: 18px; -fx-font-weight: bold;" />
-                        <TableView fx:id="myProductsTable" VBox.vgrow="ALWAYS">
-                            <columns>
-                                <TableColumn fx:id="colProdName" text="TÊN SẢN PHẨM" prefWidth="200" />
-                                <TableColumn fx:id="colProdStatus" text="TRẠNG THÁI" prefWidth="120" />
-                                <TableColumn fx:id="colFinalPrice" text="GIÁ CHỐT" prefWidth="150" />
-                            </columns>
-                        </TableView>
-                    </VBox>
-
-                    <VBox fx:id="vboxWinnerDetail" prefWidth="380" spacing="15" style="-fx-background-color: #f8fafc; -fx-padding: 20; -fx-border-color: #e2e8f0; -fx-border-radius: 10;">
-                        <Label text="🏆 THÔNG TIN NGƯỜI THẮNG" style="-fx-font-weight: bold; -fx-font-size: 16px;" textFill="#2d3748" />
-                        <StackPane style="-fx-background-color: white; -fx-border-color: #cbd5e0; -fx-padding: 5;">
-                            <ImageView fx:id="imgWinnerProduct" fitHeight="160" fitWidth="220" preserveRatio="true" />
-                        </StackPane>
-                        <GridPane hgap="10" vgap="12">
-                            <Label text="Người thắng:" GridPane.rowIndex="0" GridPane.columnIndex="0" textFill="#718096" />
-                            <Label fx:id="lblWinnerName" text="Chưa có" GridPane.rowIndex="0" GridPane.columnIndex="1" style="-fx-font-weight: bold;" />
-                            <Label text="Số điện thoại:" GridPane.rowIndex="1" GridPane.columnIndex="0" textFill="#718096" />
-                            <Label fx:id="lblWinnerPhone" text="---" GridPane.rowIndex="1" GridPane.columnIndex="1" />
-                            <Label text="Địa chỉ nhận:" GridPane.rowIndex="2" GridPane.columnIndex="0" textFill="#718096" />
-                            <Label fx:id="lblWinnerAddress" text="---" wrapText="true" GridPane.rowIndex="2" GridPane.columnIndex="1" />
-                            <Label text="Giá thắng cuộc:" GridPane.rowIndex="3" GridPane.columnIndex="0" textFill="#718096" />
-                            <Label fx:id="lblFinalAmount" text="0 VNĐ" GridPane.rowIndex="3" GridPane.columnIndex="1" textFill="#2f855a" style="-fx-font-weight: bold; -fx-font-size: 18px;" />
-                        </GridPane>
-                        <Button onAction="#onContactWinner" maxWidth="Infinity" prefHeight="40" style="-fx-background-color: #3182ce; -fx-text-fill: white; -fx-font-weight: bold;" text="XÁC NHẬN GIAO DỊCH" />
-                    </VBox>
-                </HBox>
-            </VBox>
-
-        </StackPane>
-    </center>
-</BorderPane>
+<BorderPane fx:id="root"
+            prefHeight="860.0"
+            prefWidth="1360.0"
+            stylesheets="@auction-pro.css"
+            xmlns="http://javafx.com/javafx/21.0.6"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.biddingapp.client.view.SellerController" />

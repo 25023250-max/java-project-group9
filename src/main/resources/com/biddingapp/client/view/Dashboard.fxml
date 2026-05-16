@@ -22,8 +22,9 @@
          <right>
             <VBox prefHeight="180.0" prefWidth="197.0" spacing="15.0" BorderPane.alignment="CENTER">
                <children>
-                  <TextField fx:id="txtBidAmount" alignment="CENTER" promptText="SỐ TIỀN MUỐN ĐẤU " />
+                  <TextField fx:id="txtBidAmount" alignment="CENTER" promptText="SỐ TIỀN MUỐN ĐẤU" />
                   <Button fx:id="btnPlaceBid" mnemonicParsing="false" onAction="#onPlaceBidClick" prefHeight="27.0" prefWidth="116.0" text="ĐẤU GIÁ NGAY" />
+                  <Button mnemonicParsing="false" onAction="#onReloadProducts" prefHeight="27.0" prefWidth="150.0" text="TẢI LẠI SẢN PHẨM" style="-fx-background-color: #3b82f6; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" />
                   <Button fx:id="btnLeave" mnemonicParsing="false" onAction="#onLeaveClick" text="THOÁT SÀN" />
                </children>
                <padding>
@@ -35,7 +36,7 @@
             <HBox alignment="TOP_CENTER" layoutX="1.0" layoutY="160.0" prefHeight="220.0" prefWidth="695.0" spacing="10.0" BorderPane.alignment="CENTER">
                <children>
                   <TextField fx:id="txtName" alignment="CENTER" promptText="TÊN SẢN PHẨM" />
-                  <TextField fx:id="txtPrice" prefHeight="0.0" prefWidth="145.0" promptText="GIÁ BÁN " />
+                  <TextField fx:id="txtPrice" prefHeight="0.0" prefWidth="145.0" promptText="GIÁ BÁN" />
                   <TextField fx:id="txtTime" promptText="THỜI GIAN CÒN LẠI" />
                   <Button mnemonicParsing="false" onAction="#onAddProduct" prefHeight="25.0" prefWidth="139.0" text="THÊM SẢN PHẨM" textAlignment="CENTER" />
                </children>
