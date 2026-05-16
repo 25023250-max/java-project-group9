@@ -19,7 +19,6 @@ import javafx.scene.media.AudioClip;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
 import java.io.*;
-import java.net.Socket;
 import java.net.URL;
 import java.util.ResourceBundle;
 
@@ -34,10 +33,6 @@ public class HelloController implements Initializable {
     private ObservableList<String> historyList = FXCollections.observableArrayList();
     private ObservableList<Product> productList = FXCollections.observableArrayList();
 
-    private Socket socket;
-    private PrintWriter out;
-    private BufferedReader in;
-    private String myClientName;
     private String selectedImagePath = "no-image";
 
     private AudioClip bidSound;
@@ -69,6 +64,11 @@ public class HelloController implements Initializable {
                 btnPlaceBid.setDisable(!newValue.isApproved() || newValue.getRemainingSeconds() <= 0);
             }
         });
+
+        // Đăng ký controller này với SocketClient dùng chung
+        if (Launcher.socketClient != null) {
+            Launcher.socketClient.setController(this);
+        }
     }
 
     private void setupTableColumns() {
@@ -97,8 +97,13 @@ public class HelloController implements Initializable {
         colTime.setCellValueFactory(c -> c.getValue().timeProperty());
     }
 
-    private void handleServerMessage(String message) {
-        String[] parts = message.split("\\|");
+    /**
+     * Xử lý tin nhắn từ Server thông qua SocketClient.
+     * Được gọi bởi SocketClient khi controller này đang active.
+     * Delimiter thống nhất dùng dấu ";" cho toàn bộ giao thức.
+     */
+    public void handleServerMessage(String message) {
+        String[] parts = message.split(";");
         if (parts.length == 0) return;
 
         Platform.runLater(() -> {
@@ -130,17 +135,18 @@ public class HelloController implements Initializable {
                     }
                     break;
 
-                case "APPROVED": // LỆNH MỚI: Khi Admin duyệt hàng
+                case "APPROVED": // Khi Admin duyệt hàng
                     String approvedName = parts[1];
                     for (Product p : productList) {
                         if (p.getName().equals(approvedName)) {
-                            p.setApproved(true); // Chuyển từ "Đang chờ duyệt" sang thời gian thực
+                            p.setApproved(true);
                             break;
                         }
                     }
                     break;
 
                 case "UPDATE_PRICE":
+                case "PRICE_UPDATE":
                     for (Product p : productList) {
                         if (p.getName().equals(parts[1])) {
                             p.setCurrentPrice(parts[2]);
@@ -151,8 +157,9 @@ public class HelloController implements Initializable {
                     break;
 
                 case "HIS":
-                    if (message.startsWith("HIS|")) {
-                        String cleanMessage = message.substring(4);
+                    if (parts.length >= 4) {
+                        // Format: HIS;TYPE;content;time
+                        String cleanMessage = parts[1] + "|" + parts[2] + "|" + parts[3];
                         historyList.add(0, cleanMessage);
                     }
                     if (message.contains("WIN") && winSound != null) winSound.play();
@@ -161,6 +168,10 @@ public class HelloController implements Initializable {
                 case "DELETE":
                 case "REJECT":
                     productList.removeIf(p -> p.getName().equals(parts[1]));
+                    break;
+
+                case "VICTORY":
+                    // Xử lý thông báo chiến thắng nếu cần
                     break;
             }
             auctionTable.refresh();
@@ -173,46 +184,71 @@ public class HelloController implements Initializable {
         String price = txtPrice.getText().trim();
         String timeStr = txtTime.getText().trim();
 
-        if (!name.isEmpty() && !timeStr.isEmpty() && out != null) {
+        if (name.isEmpty() || price.isEmpty() || timeStr.isEmpty()) {
+            showAlert("Thông báo", "Vui lòng nhập đủ tên, giá và thời gian!", Alert.AlertType.WARNING);
+            return;
+        }
+
+        // Validate giá phải là số
+        try {
+            Double.parseDouble(price);
+        } catch (NumberFormatException e) {
+            showAlert("Lỗi", "Giá khởi điểm phải là số!", Alert.AlertType.ERROR);
+            return;
+        }
+
+        if (Launcher.socketClient != null) {
             Product temp = new Product(name, selectedImagePath, price, timeStr);
             String totalSeconds = String.valueOf(temp.getRemainingSeconds());
 
-            // Gửi lệnh lên server, mặc định server sẽ coi là PENDING
-            out.println("ADD|" + name + "|" + price + "|" + totalSeconds + "|" + selectedImagePath);
+            // Gửi lệnh lên server qua SocketClient dùng chung, delimiter ";"
+            Launcher.socketClient.send("ADD;" + name + ";" + price + ";" + totalSeconds + ";" + selectedImagePath);
 
-            txtName.clear(); txtPrice.clear(); txtTime.clear();
+            txtName.clear();
+            txtPrice.clear();
+            txtTime.clear();
             selectedImagePath = "no-image";
+        } else {
+            showAlert("Lỗi", "Chưa kết nối đến Server!", Alert.AlertType.ERROR);
         }
     }
 
     @FXML
     protected void onPlaceBidClick() {
         Product selected = auctionTable.getSelectionModel().getSelectedItem();
-        if (selected == null) return;
+        if (selected == null) {
+            showAlert("Thông báo", "Vui lòng chọn sản phẩm để đấu giá!", Alert.AlertType.WARNING);
+            return;
+        }
 
         if (!selected.isApproved()) {
             showAlert("Thông báo", "Sản phẩm này chưa được duyệt, chưa thể đấu giá!", Alert.AlertType.WARNING);
             return;
         }
 
-        String bidStr = txtBidAmount.getText().trim();
-        if (out != null) {
-            if (selected.getRemainingSeconds() <= 0) {
-                showAlert("Thông báo", "Sản phẩm đã kết thúc đấu giá!", Alert.AlertType.WARNING);
-                return;
-            }
-            try {
-                double bidVal = Double.parseDouble(bidStr);
-                double currentVal = Double.parseDouble(selected.getPrice().replaceAll("[^0-9.]", ""));
+        if (selected.getRemainingSeconds() <= 0) {
+            showAlert("Thông báo", "Sản phẩm đã kết thúc đấu giá!", Alert.AlertType.WARNING);
+            return;
+        }
 
-                if (bidVal > currentVal) {
-                    out.println("BID|" + selected.getName() + "|" + bidStr);
-                } else {
-                    showAlert("Lỗi", "Giá trả phải cao hơn giá hiện tại!", Alert.AlertType.ERROR);
-                }
-            } catch (NumberFormatException e) {
-                showAlert("Lỗi", "Vui lòng nhập con số hợp lệ!", Alert.AlertType.ERROR);
+        String bidStr = txtBidAmount.getText().trim();
+        if (bidStr.isEmpty()) {
+            showAlert("Thông báo", "Vui lòng nhập số tiền đấu giá!", Alert.AlertType.WARNING);
+            return;
+        }
+
+        try {
+            double bidVal = Double.parseDouble(bidStr);
+            double currentVal = Double.parseDouble(selected.getPrice().replaceAll("[^0-9.]", ""));
+
+            if (bidVal > currentVal) {
+                // Gửi qua SocketClient dùng chung, delimiter ";"
+                Launcher.socketClient.send("BID_REQUEST;" + selected.getName() + ";" + bidStr);
+            } else {
+                showAlert("Lỗi", "Giá trả phải cao hơn giá hiện tại!", Alert.AlertType.ERROR);
             }
+        } catch (NumberFormatException e) {
+            showAlert("Lỗi", "Vui lòng nhập con số hợp lệ!", Alert.AlertType.ERROR);
         }
     }
 
@@ -223,6 +259,21 @@ public class HelloController implements Initializable {
         if (file != null) {
             selectedImagePath = file.toURI().toString();
         }
+    }
+
+    @FXML
+    protected void onReloadProducts() {
+        // Xóa danh sách cũ
+        productList.clear();
+        historyList.clear();
+        auctionTable.refresh();
+
+        // Gửi lệnh RELOAD lên Server để nhận lại tất cả sản phẩm
+        if (Launcher.socketClient != null) {
+            Launcher.socketClient.send("RELOAD");
+        }
+
+        showAlert("Thông báo", "Đang tải lại danh sách sản phẩm...", Alert.AlertType.INFORMATION);
     }
 
     @FXML
@@ -240,29 +291,6 @@ public class HelloController implements Initializable {
         }
     }
 
-    public void setMyClientName(String name) {
-        this.myClientName = name;
-        connectToServer();
-    }
-
-    private void connectToServer() {
-        new Thread(() -> {
-            try {
-                socket = new Socket("localhost", 1234);
-                out = new PrintWriter(socket.getOutputStream(), true);
-                in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-                out.println("USER|" + myClientName);
-
-                String message;
-                while ((message = in.readLine()) != null) {
-                    handleServerMessage(message);
-                }
-            } catch (IOException e) {
-                System.err.println("Mất kết nối Server.");
-            }
-        }).start();
-    }
-
     private void setupHistoryCellFactory() {
         lvHistory.setCellFactory(lv -> new ListCell<>() {
             @Override
@@ -272,6 +300,7 @@ public class HelloController implements Initializable {
                     setGraphic(null);
                     setStyle("-fx-background-color: transparent;");
                 } else {
+                    // HIS cell format nội bộ: TYPE|content|time (dùng | để tách trong cell)
                     String[] data = item.split("\\|");
                     if (data.length < 3) {
                         setGraphic(new Label(item));

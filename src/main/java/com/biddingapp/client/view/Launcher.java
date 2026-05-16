@@ -5,6 +5,8 @@ import com.biddingapp.client.SocketClient; // Đảm bảo đúng package của 
 public class Launcher {
     // Biến static để dùng chung cho toàn bộ ứng dụng
     public static SocketClient socketClient;
+    public static String currentUsername = "";
+    public static String currentRole = "";
 
     public static void main(String[] args) {
         // 1. Khởi tạo kết nối đến Server ngay khi bật App

@@ -24,8 +24,9 @@ public class LoginController {
             return;
         }
 
-        // Logic phân quyền
-        String role = "Bidder";
+        // TODO: Sau này gửi LOGIN;user;pass lên Server và nhận role thực sự
+        // Hiện tại dùng logic phân quyền tạm theo tên đăng nhập
+        String role;
         if (user.equalsIgnoreCase("admin")) {
             role = "Admin";
         } else if (user.toLowerCase().contains("seller")) {
@@ -34,13 +35,15 @@ public class LoginController {
             role = "Bidder";
         }
 
+        Launcher.currentUsername = user;
+        Launcher.currentRole = role;
         navigateToDashboard(role, user);
     }
 
     private void navigateToDashboard(String role, String username) {
         try {
-            String fxmlFile = "";
-            String title = "";
+            String fxmlFile;
+            String title;
 
             switch (role) {
                 case "Admin":
@@ -70,14 +73,17 @@ public class LoginController {
             if (Launcher.socketClient != null) {
                 Launcher.socketClient.setController(controller);
 
-                // 3. Gửi thông tin đăng nhập lên Server để định danh
-                Launcher.socketClient.send("USER|" + username);
+                // 3. Gửi thông tin đăng nhập lên Server để định danh (dùng ; thống nhất)
+                Launcher.socketClient.send("USER;" + username);
             }
             // -------------------------------
 
             Stage stage = (Stage) btnLogin.getScene().getWindow();
             stage.setScene(new Scene(root));
             stage.setTitle(title + " - " + username);
+            stage.setResizable(true);
+            stage.setMinWidth(1180);
+            stage.setMinHeight(760);
             stage.centerOnScreen();
             stage.show();
 
@@ -85,7 +91,7 @@ public class LoginController {
 
         } catch (IOException e) {
             e.printStackTrace();
-            showAlert("Lỗi hệ thống", "Không tìm thấy file FXML!\nĐường dẫn thử nghiệm: /com/biddingapp/client/view/" + role + "-View.fxml");
+            showAlert("Lỗi hệ thống", "Không tìm thấy file FXML!\nĐường dẫn: /com/biddingapp/client/view/" + role + "-View.fxml");
         }
     }
 
