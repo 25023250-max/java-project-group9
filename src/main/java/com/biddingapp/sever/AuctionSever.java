@@ -16,8 +16,8 @@ class AuctionServer {
 
     public static void main(String[] args) {
         System.out.println("╔══════════════════════════════════════════════╗");
-        System.out.println("║   HỆ THỐNG MÁY CHỦ ĐẤU GIÁ PRO 2026       ║");
-        System.out.println("║   Port: 1234 | Status: RUNNING              ║");
+        System.out.println("║   HỆ THỐNG MÁY CHỦ ĐẤU GIÁ PRO 2026          ║");
+        System.out.println("║   Port: 1234 | Status: RUNNING               ║");
         System.out.println("╚══════════════════════════════════════════════╝");
 
         // Bộ đếm ngược mỗi giây
