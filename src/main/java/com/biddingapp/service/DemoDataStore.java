@@ -1,5 +1,7 @@
 package com.biddingapp.service;
 
+import com.biddingapp.database.DatabaseSettings;
+import com.biddingapp.database.DatabaseStore;
 import com.biddingapp.model.AdminLog;
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.Bid;
@@ -38,11 +40,38 @@ public final class DemoDataStore {
     private final ObservableList<AdminLog> adminLogs = FXCollections.observableArrayList();
 
     private DemoDataStore() {
-        seed();
+        if (!loadFromDatabase()) {
+            seed();
+        }
     }
 
     public static DemoDataStore getInstance() {
         return INSTANCE;
+    }
+
+    private boolean loadFromDatabase() {
+        if (!DatabaseSettings.isEnabled()) {
+            return false;
+        }
+
+        try {
+            DatabaseStore db = DatabaseStore.getInstance();
+            users.setAll(db.users().findAll());
+            categories.setAll(db.categories().findAll());
+            products.setAll(db.products().findAll());
+            auctions.setAll(db.auctions().findAll());
+            bids.setAll(db.bids().findAll());
+            wallets.setAll(db.wallets().findAll());
+            walletTransactions.setAll(db.walletTransactions().findAll());
+            orders.setAll(db.orders().findAll());
+            notifications.setAll(db.notifications().findAll());
+            adminLogs.setAll(db.adminLogs().findAll());
+            System.out.println("[DB] Da nap du lieu tu MySQL.");
+            return true;
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong nap duoc MySQL, tam dung demo data: " + e.getMessage());
+            return false;
+        }
     }
 
     private void seed() {
@@ -176,6 +205,9 @@ public final class DemoDataStore {
             }
             auction.setStatus(auctionStatus);
         }
+        persistUser(seller);
+        persistProduct(product);
+        persistAuction(auction);
         return auction;
     }
 
@@ -189,6 +221,8 @@ public final class DemoDataStore {
                     if (remainingSeconds > 0) {
                         auction.setStatus(DomainEnums.AuctionStatus.ACTIVE);
                         productById(auction.getProductId()).ifPresent(product -> product.setStatus(DomainEnums.ProductStatus.ACTIVE));
+                        persistAuction(auction);
+                        productById(auction.getProductId()).ifPresent(this::persistProduct);
                     }
                 });
     }
@@ -205,7 +239,9 @@ public final class DemoDataStore {
                         auction.setStartTime(now);
                         auction.setEndTime(now.plusSeconds(durationSeconds));
                         auction.setStatus(DomainEnums.AuctionStatus.ACTIVE);
+                        persistAuction(auction);
                     });
+                    persistProduct(product);
                 });
     }
 
@@ -216,6 +252,7 @@ public final class DemoDataStore {
                 .ifPresent(product -> {
                     auctions.removeIf(auction -> auction.getProductId().equals(product.getId()));
                     products.remove(product);
+                    deleteProduct(product.getId());
                 });
     }
 
@@ -266,6 +303,11 @@ public final class DemoDataStore {
             order.setBuyerId(winner.getId());
             order.setFinalPrice(auction.getCurrentPrice());
         }
+        persistUser(winner);
+        walletByUserId(winner.getId()).ifPresent(this::persistWallet);
+        persistProduct(product);
+        persistAuction(auction);
+        persistOrder(order);
         return Optional.of(order);
     }
 
@@ -282,6 +324,7 @@ public final class DemoDataStore {
                     order.setPaymentStatus(paymentStatus);
                     order.setShippingStatus(shippingStatus);
                     order.setOrderStatus(orderStatus);
+                    persistOrder(order);
                 });
     }
 
@@ -294,10 +337,67 @@ public final class DemoDataStore {
                     User user = new User(nextId("u"), safeName, safeName.toLowerCase().replaceAll("\\s+", "") + "@auctionpro.vn",
                             "123", "--", "--", role, DomainEnums.UserStatus.ACTIVE, LocalDateTime.now());
                     users.add(user);
-                    wallets.add(new Wallet(nextId("w"), user.getId(), role == DomainEnums.Role.BIDDER ? 10000000L : 0,
-                            0, 0, 0, 0, LocalDateTime.now()));
+                    Wallet wallet = new Wallet(nextId("w"), user.getId(), role == DomainEnums.Role.BIDDER ? 10000000L : 0,
+                            0, 0, 0, 0, LocalDateTime.now());
+                    wallets.add(wallet);
+                    persistUser(user);
+                    persistWallet(wallet);
                     return user;
                 });
+    }
+
+    private void persistUser(User user) {
+        if (!DatabaseSettings.isEnabled()) return;
+        try {
+            DatabaseStore.getInstance().users().save(user);
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong luu duoc user " + user.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void persistProduct(com.biddingapp.model.Product product) {
+        if (!DatabaseSettings.isEnabled()) return;
+        try {
+            DatabaseStore.getInstance().products().save(product);
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong luu duoc product " + product.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void persistAuction(Auction auction) {
+        if (!DatabaseSettings.isEnabled()) return;
+        try {
+            DatabaseStore.getInstance().auctions().save(auction);
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong luu duoc auction " + auction.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void persistWallet(Wallet wallet) {
+        if (!DatabaseSettings.isEnabled()) return;
+        try {
+            DatabaseStore.getInstance().wallets().save(wallet);
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong luu duoc wallet " + wallet.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void persistOrder(Order order) {
+        if (!DatabaseSettings.isEnabled()) return;
+        try {
+            DatabaseStore.getInstance().orders().save(order);
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong luu duoc order " + order.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void deleteProduct(String productId) {
+        if (!DatabaseSettings.isEnabled()) return;
+        try {
+            DatabaseStore.getInstance().products().deleteById(productId);
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong xoa duoc product " + productId + ": " + e.getMessage());
+        }
     }
 
     private String defaultCategoryId() {

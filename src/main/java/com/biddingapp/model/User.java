@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 public class User {
     private final String id;
+    private String username;
     private String fullName;
     private String email;
     private String password;
@@ -15,7 +16,13 @@ public class User {
 
     public User(String id, String fullName, String email, String password, String phone, String address,
                 DomainEnums.Role role, DomainEnums.UserStatus status, LocalDateTime createdAt) {
+        this(id, defaultUsername(fullName, email), fullName, email, password, phone, address, role, status, createdAt);
+    }
+
+    public User(String id, String username, String fullName, String email, String password, String phone, String address,
+                DomainEnums.Role role, DomainEnums.UserStatus status, LocalDateTime createdAt) {
         this.id = id;
+        this.username = username;
         this.fullName = fullName;
         this.email = email;
         this.password = password;
@@ -27,6 +34,8 @@ public class User {
     }
 
     public String getId() { return id; }
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
     public String getEmail() { return email; }
@@ -43,4 +52,14 @@ public class User {
     public void setStatus(DomainEnums.UserStatus status) { this.status = status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    private static String defaultUsername(String fullName, String email) {
+        if (email != null && email.contains("@")) {
+            return email.substring(0, email.indexOf('@'));
+        }
+        if (fullName != null && !fullName.isBlank()) {
+            return fullName.toLowerCase().replaceAll("\\s+", "");
+        }
+        return "user";
+    }
 }

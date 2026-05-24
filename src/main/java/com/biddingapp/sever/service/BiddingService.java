@@ -71,9 +71,9 @@ public class BiddingService {
 
             // 2. Anti-sniping
             long secondsLeft = ChronoUnit.SECONDS.between(LocalDateTime.now(), auction.getEndTime());
-            if (secondsLeft <= 30) {
-                auction.setEndTime(auction.getEndTime().plusSeconds(60));
-                System.out.println("Anti-sniping: Đã gia hạn 60s cho Auction " + auctionId);
+            if (secondsLeft <= 10) {
+                auction.setEndTime(auction.getEndTime().plusSeconds(90));
+                System.out.println("Anti-sniping: Đã gia hạn 90s cho Auction " + auctionId);
             }
 
             // 3. Lưu vào DB (Cập nhật giá mới)

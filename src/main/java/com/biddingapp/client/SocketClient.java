@@ -10,155 +10,296 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 
+/**
+ * SocketClient la lop dung chung de JavaFX giao tiep voi AuctionServer.
+ *
+ * Protocol hien tai la text protocol, moi message co dang:
+ * COMMAND;field1;field2;field3...
+ *
+ * Vi du:
+ * - BID_REQUEST;Iphone 15;12000000
+ * - PRICE_UPDATE;Iphone 15;12500000;Nguyen Van A;3
+ */
 public class SocketClient {
+    private static final String DELIMITER = ";";
+
+    private static final String CMD_ADD = "ADD";
+    private static final String CMD_APPROVED = "APPROVED";
+    private static final String CMD_AUCTION_FINISH = "AUCTION_FINISH";
+    private static final String CMD_BALANCE_UPDATE = "BALANCE_UPDATE";
+    private static final String CMD_ERROR = "ERROR";
+    private static final String CMD_ORDER_UPDATE = "ORDER_UPDATE";
+    private static final String CMD_PRICE_UPDATE = "PRICE_UPDATE";
+    private static final String CMD_REJECT = "REJECT";
+    private static final String CMD_SELLER_STATS = "SELLER_STATS";
+    private static final String CMD_SYNC_STATS = "SYNC_STATS";
+    private static final String CMD_TIME = "TIME";
+    private static final String CMD_VICTORY = "VICTORY";
+
+    private final String host;
+    private final int port;
+
     private Socket socket;
     private PrintWriter out;
     private BufferedReader in;
-    private Object controller;
+    private volatile Object controller;
 
     public SocketClient(String host, int port) {
+        this.host = host;
+        this.port = port;
+        connect();
+    }
+
+    private void connect() {
         try {
             socket = new Socket(host, port);
-            out = new PrintWriter(socket.getOutputStream(), true);
-            in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-            new Thread(this::listenToServer).start();
-            System.out.println("Kết nối Server thành công: " + host + ":" + port);
+            out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
+            in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+
+            Thread listener = new Thread(this::listenToServer, "auction-socket-listener");
+            listener.setDaemon(true);
+            listener.start();
+
+            System.out.println("[SOCKET] Da ket noi server " + host + ":" + port);
         } catch (IOException e) {
-            System.err.println("Không kết nối được Server: " + e.getMessage());
+            System.err.println("[SOCKET] Khong ket noi duoc server " + host + ":" + port + " - " + e.getMessage());
         }
     }
 
-    public void send(String message) {
-        if (out != null) {
-            out.println(message);
+    /**
+     * Gui message da format san len server.
+     * Giu ten ham send(...) de cac controller hien tai khong phai sua lai.
+     */
+    public boolean send(String message) {
+        if (!isConnected()) {
+            System.err.println("[SOCKET] Chua ket noi server, khong gui duoc: " + message);
+            return false;
         }
+
+        out.println(message);
+        return true;
+    }
+
+    /**
+     * Cach gui de doc hon khi viet code moi.
+     * Vi du: sendCommand("BID_REQUEST", productName, amount);
+     */
+    public boolean sendCommand(String command, Object... fields) {
+        StringBuilder message = new StringBuilder(command);
+        for (Object field : fields) {
+            message.append(DELIMITER).append(field == null ? "" : field);
+        }
+        return send(message.toString());
     }
 
     public void setController(Object controller) {
         this.controller = controller;
     }
 
-    private void listenToServer() {
-        try {
-            String response;
-            while ((response = in.readLine()) != null) {
-                String[] parts = response.split(";");
-                String type = parts[0];
-                String fullResponse = response;
+    public boolean isConnected() {
+        return socket != null && socket.isConnected() && !socket.isClosed() && out != null;
+    }
 
-                if (controller instanceof AdminController ac) {
-                    handleAdmin(ac, type, parts);
-                } else if (controller instanceof SellerController sc) {
-                    handleSeller(sc, type, parts);
-                } else if (controller instanceof BidderController bc) {
-                    handleBidder(bc, type, parts);
-                } else if (controller instanceof HelloController hc) {
-                    hc.handleServerMessage(fullResponse);
-                }
+    public void close() {
+        try {
+            if (socket != null) {
+                socket.close();
             }
         } catch (IOException e) {
-            System.err.println("Mất kết nối Server: " + e.getMessage());
+            System.err.println("[SOCKET] Loi khi dong ket noi: " + e.getMessage());
         }
     }
 
-    private void handleAdmin(AdminController ac, String type, String[] parts) {
-        switch (type) {
-            case "ADD" -> {
-                String name = value(parts, 1, "Sản phẩm");
-                String price = value(parts, 2, "0");
-                String time = value(parts, 3, "0");
-                String image = value(parts, 4, "");
-                boolean approved = "TRUE".equals(value(parts, 5, "FALSE"));
-                long bidStep = parseLong(value(parts, 8, "1"), 1);
-                String seller = value(parts, 9, "Người bán");
-                String status = value(parts, 10, "Chờ duyệt");
-                ac.onNewProductAdded(name, price, time, image, approved, bidStep, seller, status);
+    private void listenToServer() {
+        try {
+            String message;
+            while ((message = in.readLine()) != null) {
+                handleServerMessage(message);
             }
-            case "PRICE_UPDATE" -> ac.onNewBidReceived(value(parts, 3, "--"),
-                    parseLong(value(parts, 2, "0"), 0), value(parts, 1, "--"));
-            case "SYNC_STATS" -> ac.syncStats(parseLong(value(parts, 1, "0"), 0),
-                    (int) parseLong(value(parts, 2, "0"), 0));
-            case "APPROVED" -> ac.onProductApproved(value(parts, 1, ""));
-            case "TIME" -> ac.onTimeUpdate(value(parts, 1, ""), (int) parseLong(value(parts, 2, "0"), 0));
-            case "REJECT" -> ac.onProductRemoved(value(parts, 1, ""));
-            case "AUCTION_FINISH" -> ac.onAuctionFinished(value(parts, 1, "--"), value(parts, 2, "--"),
-                    value(parts, 3, "--"), value(parts, 4, "--"), parseLong(value(parts, 5, "0"), 0),
-                    value(parts, 6, ""));
-            case "ORDER_UPDATE" -> ac.onOrderUpdated(value(parts, 1, "--"), value(parts, 2, "HELD"),
-                    value(parts, 3, "WAITING"), value(parts, 4, "AWAITING_PAYMENT"));
-            default -> {
-            }
+        } catch (IOException e) {
+            System.err.println("[SOCKET] Mat ket noi server: " + e.getMessage());
+        } finally {
+            close();
         }
     }
 
-    private void handleSeller(SellerController sc, String type, String[] parts) {
-        switch (type) {
-            case "ADD" -> {
-                String name = value(parts, 1, "Sản phẩm");
-                String price = value(parts, 2, "0");
-                String time = value(parts, 3, "0");
-                String image = value(parts, 4, "");
-                boolean approved = "TRUE".equals(value(parts, 5, "FALSE"));
-                String start = value(parts, 6, "--:--");
-                String end = value(parts, 7, "--:--");
-                long step = parseLong(value(parts, 8, "1"), 1);
-                String seller = value(parts, 9, "--");
-                String status = value(parts, 10, "Chờ duyệt");
-                sc.onProductAdded(name, price, time, image, approved, start, end, step, seller, status);
-            }
-            case "AUCTION_FINISH" -> sc.onAuctionFinished(value(parts, 1, "--"), value(parts, 2, "--"),
-                    value(parts, 3, "--"), value(parts, 4, "--"), parseLong(value(parts, 5, "0"), 0),
-                    value(parts, 6, ""));
-            case "SELLER_STATS" -> sc.updateSellerStats((int) parseLong(value(parts, 1, "0"), 0),
-                    parseLong(value(parts, 2, "0"), 0));
-            case "APPROVED" -> sc.onProductApproved(value(parts, 1, ""));
-            case "TIME" -> sc.onTimeUpdate(value(parts, 1, ""), (int) parseLong(value(parts, 2, "0"), 0));
-            case "PRICE_UPDATE" -> sc.onPriceUpdated(value(parts, 1, "--"), parseLong(value(parts, 2, "0"), 0),
-                    value(parts, 3, "--"));
-            case "REJECT" -> sc.onProductRemoved(value(parts, 1, ""));
-            case "ORDER_UPDATE" -> sc.onOrderUpdated(value(parts, 1, "--"), value(parts, 2, "HELD"),
-                    value(parts, 3, "WAITING"), value(parts, 4, "AWAITING_PAYMENT"));
-            default -> {
-            }
+    private void handleServerMessage(String message) {
+        if (message == null || message.isBlank()) {
+            return;
+        }
+
+        String[] parts = message.split(DELIMITER, -1);
+        String command = value(parts, 0, "");
+        Object activeController = controller;
+
+        if (activeController instanceof AdminController adminController) {
+            handleAdmin(adminController, command, parts);
+        } else if (activeController instanceof SellerController sellerController) {
+            handleSeller(sellerController, command, parts);
+        } else if (activeController instanceof BidderController bidderController) {
+            handleBidder(bidderController, command, parts);
+        } else if (activeController instanceof HelloController helloController) {
+            helloController.handleServerMessage(message);
+        } else {
+            System.out.println("[SOCKET] Nhan message khi chua co controller: " + message);
         }
     }
 
-    private void handleBidder(BidderController bc, String type, String[] parts) {
-        switch (type) {
-            case "ADD" -> {
-                String name = value(parts, 1, "Sản phẩm");
-                String price = value(parts, 2, "0");
-                String time = value(parts, 3, "0");
-                String image = value(parts, 4, "");
-                boolean approved = "TRUE".equals(value(parts, 5, "FALSE"));
-                String start = value(parts, 6, "--:--");
-                String end = value(parts, 7, "--:--");
-                long step = parseLong(value(parts, 8, "1"), 1);
-                String seller = value(parts, 9, "--");
-                String status = value(parts, 10, "Chờ duyệt");
-                bc.onProductAdded(name, price, time, image, approved, start, end, step, seller, status);
-            }
-            case "APPROVED" -> bc.onProductApproved(value(parts, 1, ""));
-            case "TIME" -> bc.onTimeUpdate(value(parts, 1, ""), (int) parseLong(value(parts, 2, "0"), 0));
-            case "PRICE_UPDATE" -> bc.onPriceUpdated(value(parts, 1, "--"), parseLong(value(parts, 2, "0"), 0),
-                    value(parts, 3, "--"), (int) parseLong(value(parts, 4, "0"), 0));
-            case "BALANCE_UPDATE" -> bc.updateBalanceFromServer(parseLong(value(parts, parts.length >= 3 ? 2 : 1, "0"), 0));
-            case "AUCTION_FINISH" -> bc.onAuctionFinished(value(parts, 1, "--"), value(parts, 2, "--"),
-                    parseLong(value(parts, 5, "0"), 0), value(parts, 6, ""));
-            case "VICTORY" -> bc.onVictory(value(parts, 1, "--"), parseLong(value(parts, 2, "0"), 0),
-                    value(parts, 3, ""), value(parts, 4, ""));
-            case "REJECT" -> bc.onProductRemoved(value(parts, 1, ""));
-            case "ORDER_UPDATE" -> bc.onOrderUpdated(value(parts, 1, "--"), value(parts, 2, "HELD"),
-                    value(parts, 3, "WAITING"), value(parts, 4, "AWAITING_PAYMENT"));
-            case "ERROR" -> bc.onError(value(parts, 1, "Có lỗi từ máy chủ."));
-            default -> {
-            }
+    private void handleAdmin(AdminController controller, String command, String[] parts) {
+        switch (command) {
+            case CMD_ADD -> controller.onNewProductAdded(
+                    value(parts, 1, "San pham"),
+                    value(parts, 2, "0"),
+                    value(parts, 3, "0"),
+                    value(parts, 4, ""),
+                    parseBoolean(value(parts, 5, "FALSE")),
+                    parseLong(value(parts, 8, "1"), 1),
+                    value(parts, 9, "Nguoi ban"),
+                    value(parts, 10, "Cho duyet")
+            );
+            case CMD_PRICE_UPDATE -> controller.onNewBidReceived(
+                    value(parts, 3, "--"),
+                    parseLong(value(parts, 2, "0"), 0),
+                    value(parts, 1, "--")
+            );
+            case CMD_SYNC_STATS -> controller.syncStats(
+                    parseLong(value(parts, 1, "0"), 0),
+                    (int) parseLong(value(parts, 2, "0"), 0)
+            );
+            case CMD_APPROVED -> controller.onProductApproved(value(parts, 1, ""));
+            case CMD_TIME -> controller.onTimeUpdate(
+                    value(parts, 1, ""),
+                    (int) parseLong(value(parts, 2, "0"), 0)
+            );
+            case CMD_REJECT -> controller.onProductRemoved(value(parts, 1, ""));
+            case CMD_AUCTION_FINISH -> controller.onAuctionFinished(
+                    value(parts, 1, "--"),
+                    value(parts, 2, "--"),
+                    value(parts, 3, "--"),
+                    value(parts, 4, "--"),
+                    parseLong(value(parts, 5, "0"), 0),
+                    value(parts, 6, "")
+            );
+            case CMD_ORDER_UPDATE -> controller.onOrderUpdated(
+                    value(parts, 1, "--"),
+                    value(parts, 2, "HELD"),
+                    value(parts, 3, "WAITING"),
+                    value(parts, 4, "AWAITING_PAYMENT")
+            );
+            default -> logIgnored(command);
+        }
+    }
+
+    private void handleSeller(SellerController controller, String command, String[] parts) {
+        switch (command) {
+            case CMD_ADD -> controller.onProductAdded(
+                    value(parts, 1, "San pham"),
+                    value(parts, 2, "0"),
+                    value(parts, 3, "0"),
+                    value(parts, 4, ""),
+                    parseBoolean(value(parts, 5, "FALSE")),
+                    value(parts, 6, "--:--"),
+                    value(parts, 7, "--:--"),
+                    parseLong(value(parts, 8, "1"), 1),
+                    value(parts, 9, "--"),
+                    value(parts, 10, "Cho duyet")
+            );
+            case CMD_AUCTION_FINISH -> controller.onAuctionFinished(
+                    value(parts, 1, "--"),
+                    value(parts, 2, "--"),
+                    value(parts, 3, "--"),
+                    value(parts, 4, "--"),
+                    parseLong(value(parts, 5, "0"), 0),
+                    value(parts, 6, "")
+            );
+            case CMD_SELLER_STATS -> controller.updateSellerStats(
+                    (int) parseLong(value(parts, 1, "0"), 0),
+                    parseLong(value(parts, 2, "0"), 0)
+            );
+            case CMD_APPROVED -> controller.onProductApproved(value(parts, 1, ""));
+            case CMD_TIME -> controller.onTimeUpdate(
+                    value(parts, 1, ""),
+                    (int) parseLong(value(parts, 2, "0"), 0)
+            );
+            case CMD_PRICE_UPDATE -> controller.onPriceUpdated(
+                    value(parts, 1, "--"),
+                    parseLong(value(parts, 2, "0"), 0),
+                    value(parts, 3, "--")
+            );
+            case CMD_REJECT -> controller.onProductRemoved(value(parts, 1, ""));
+            case CMD_ORDER_UPDATE -> controller.onOrderUpdated(
+                    value(parts, 1, "--"),
+                    value(parts, 2, "HELD"),
+                    value(parts, 3, "WAITING"),
+                    value(parts, 4, "AWAITING_PAYMENT")
+            );
+            default -> logIgnored(command);
+        }
+    }
+
+    private void handleBidder(BidderController controller, String command, String[] parts) {
+        switch (command) {
+            case CMD_ADD -> controller.onProductAdded(
+                    value(parts, 1, "San pham"),
+                    value(parts, 2, "0"),
+                    value(parts, 3, "0"),
+                    value(parts, 4, ""),
+                    parseBoolean(value(parts, 5, "FALSE")),
+                    value(parts, 6, "--:--"),
+                    value(parts, 7, "--:--"),
+                    parseLong(value(parts, 8, "1"), 1),
+                    value(parts, 9, "--"),
+                    value(parts, 10, "Cho duyet")
+            );
+            case CMD_APPROVED -> controller.onProductApproved(value(parts, 1, ""));
+            case CMD_TIME -> controller.onTimeUpdate(
+                    value(parts, 1, ""),
+                    (int) parseLong(value(parts, 2, "0"), 0)
+            );
+            case CMD_PRICE_UPDATE -> controller.onPriceUpdated(
+                    value(parts, 1, "--"),
+                    parseLong(value(parts, 2, "0"), 0),
+                    value(parts, 3, "--"),
+                    (int) parseLong(value(parts, 4, "0"), 0)
+            );
+            case CMD_BALANCE_UPDATE -> controller.updateBalanceFromServer(
+                    parseLong(value(parts, parts.length >= 3 ? 2 : 1, "0"), 0)
+            );
+            case CMD_AUCTION_FINISH -> controller.onAuctionFinished(
+                    value(parts, 1, "--"),
+                    value(parts, 2, "--"),
+                    parseLong(value(parts, 5, "0"), 0),
+                    value(parts, 6, "")
+            );
+            case CMD_VICTORY -> controller.onVictory(
+                    value(parts, 1, "--"),
+                    parseLong(value(parts, 2, "0"), 0),
+                    value(parts, 3, ""),
+                    value(parts, 4, "")
+            );
+            case CMD_REJECT -> controller.onProductRemoved(value(parts, 1, ""));
+            case CMD_ORDER_UPDATE -> controller.onOrderUpdated(
+                    value(parts, 1, "--"),
+                    value(parts, 2, "HELD"),
+                    value(parts, 3, "WAITING"),
+                    value(parts, 4, "AWAITING_PAYMENT")
+            );
+            case CMD_ERROR -> controller.onError(value(parts, 1, "Co loi tu may chu."));
+            default -> logIgnored(command);
         }
     }
 
     private String value(String[] parts, int index, String fallback) {
-        return parts.length > index ? parts[index] : fallback;
+        if (index < 0 || index >= parts.length || parts[index] == null || parts[index].isBlank()) {
+            return fallback;
+        }
+        return parts[index].trim();
+    }
+
+    private boolean parseBoolean(String value) {
+        return "TRUE".equalsIgnoreCase(value) || "YES".equalsIgnoreCase(value) || "1".equals(value);
     }
 
     private long parseLong(String value, long fallback) {
@@ -166,6 +307,12 @@ public class SocketClient {
             return Long.parseLong(value.trim());
         } catch (Exception ignored) {
             return fallback;
+        }
+    }
+
+    private void logIgnored(String command) {
+        if (!command.isBlank()) {
+            System.out.println("[SOCKET] Bo qua lenh chua xu ly o man hinh nay: " + command);
         }
     }
 }
