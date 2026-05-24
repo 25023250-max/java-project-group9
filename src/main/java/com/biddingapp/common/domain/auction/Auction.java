@@ -50,4 +50,12 @@ public class Auction extends BaseEntity {
 
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
+
+    public double getMinBidStep() { return minBidStep; }
+
+    public LocalDateTime getEndTime() { return endTime; }
+
+    public void setEndTime(LocalDateTime endTime) { this.endTime = endTime;}
+
+    public void setWinnerId(int winnerId) { this.winnerId = winnerId; }
 }
