@@ -1,4 +1,8 @@
-package com.biddingapp.client.view;
+package com.biddingapp.client.controller;
+
+import com.biddingapp.client.helper.ModernUI;
+
+import com.biddingapp.client.view.Launcher;
 
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.Bid;

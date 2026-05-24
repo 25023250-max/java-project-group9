@@ -1,4 +1,4 @@
-package com.biddingapp.client.view;
+package com.biddingapp.client.helper;
 
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.DomainEnums;
@@ -31,10 +31,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.function.Function;
 
-final class ModernUI {
-    static final String ADMIN_ID = "u-admin";
-    static final String SELLER_ID = "u-seller";
-    static final String BIDDER_ID = "u-bidder";
+public final class ModernUI {
+    public static final String ADMIN_ID = "u-admin";
+    public static final String SELLER_ID = "u-seller";
+    public static final String BIDDER_ID = "u-bidder";
 
     private static final NumberFormat MONEY_FORMAT = NumberFormat.getInstance(new Locale("vi", "VN"));
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM HH:mm");
@@ -42,15 +42,15 @@ final class ModernUI {
     private ModernUI() {
     }
 
-    static String money(long amount) {
+    public static String money(long amount) {
         return MONEY_FORMAT.format(amount) + " VND";
     }
 
-    static String dateTime(LocalDateTime value) {
+    public static String dateTime(LocalDateTime value) {
         return value == null ? "--" : DATE_TIME.format(value);
     }
 
-    static String timeLeft(LocalDateTime endTime) {
+    public static String timeLeft(LocalDateTime endTime) {
         if (endTime == null) {
             return "--";
         }
@@ -68,7 +68,7 @@ final class ModernUI {
         return String.format("%02d:%02d:%02d", hours, minutes, seconds);
     }
 
-    static String auctionTimeLeft(Auction auction) {
+    public static String auctionTimeLeft(Auction auction) {
         if (auction == null) {
             return "--";
         }
@@ -81,28 +81,28 @@ final class ModernUI {
         return timeLeft(auction.getEndTime());
     }
 
-    static Button primaryButton(String text) {
+    public static Button primaryButton(String text) {
         Button button = new Button(text);
         button.getStyleClass().add("btn-primary");
         button.setMaxWidth(Double.MAX_VALUE);
         return button;
     }
 
-    static Button secondaryButton(String text) {
+    public static Button secondaryButton(String text) {
         Button button = new Button(text);
         button.getStyleClass().add("btn-secondary");
         button.setMaxWidth(Double.MAX_VALUE);
         return button;
     }
 
-    static Button dangerButton(String text) {
+    public static Button dangerButton(String text) {
         Button button = new Button(text);
         button.getStyleClass().add("btn-danger");
         button.setMaxWidth(Double.MAX_VALUE);
         return button;
     }
 
-    static VBox sidebar(String title, String userName, String role, Button... menuButtons) {
+    public static VBox sidebar(String title, String userName, String role, Button... menuButtons) {
         VBox sidebar = new VBox(12);
         sidebar.getStyleClass().add("sidebar");
         sidebar.setPrefWidth(250);
@@ -140,7 +140,7 @@ final class ModernUI {
         return sidebar;
     }
 
-    static void setActive(Button active, Button... buttons) {
+    public static void setActive(Button active, Button... buttons) {
         for (Button button : buttons) {
             button.getStyleClass().remove("nav-active");
         }
@@ -149,7 +149,7 @@ final class ModernUI {
         }
     }
 
-    static VBox statCard(String icon, String title, String value, String note, String toneClass) {
+    public static VBox statCard(String icon, String title, String value, String note, String toneClass) {
         VBox card = new VBox(7);
         card.getStyleClass().addAll("card", "stat-card");
         HBox top = new HBox(10);
@@ -169,7 +169,7 @@ final class ModernUI {
         return card;
     }
 
-    static VBox section(String title, Node content) {
+    public static VBox section(String title, Node content) {
         VBox box = new VBox(12);
         box.getStyleClass().add("card");
         Label label = new Label(title);
@@ -179,7 +179,7 @@ final class ModernUI {
         return box;
     }
 
-    static String statusText(Enum<?> status) {
+    public static String statusText(Enum<?> status) {
         if (status == null) {
             return "--";
         }
@@ -215,7 +215,7 @@ final class ModernUI {
         };
     }
 
-    static String walletTypeText(Enum<?> type) {
+    public static String walletTypeText(Enum<?> type) {
         if (type == null) {
             return "--";
         }
@@ -231,14 +231,14 @@ final class ModernUI {
         };
     }
 
-    static <T> TableColumn<T, String> column(String title, int width, Function<T, String> mapper) {
+    public static <T> TableColumn<T, String> column(String title, int width, Function<T, String> mapper) {
         TableColumn<T, String> column = new TableColumn<>(title);
         column.setPrefWidth(width);
         column.setCellValueFactory(data -> new ReadOnlyStringWrapper(mapper.apply(data.getValue())));
         return column;
     }
 
-    static <T> TableColumn<T, String> badgeColumn(String title, int width, Function<T, String> mapper) {
+    public static <T> TableColumn<T, String> badgeColumn(String title, int width, Function<T, String> mapper) {
         TableColumn<T, String> column = column(title, width, mapper);
         column.setCellFactory(col -> new TableCell<>() {
             @Override
@@ -258,7 +258,7 @@ final class ModernUI {
         return column;
     }
 
-    static <T> void setupTable(TableView<T> table, String emptyTitle, String emptyDescription) {
+    public static <T> void setupTable(TableView<T> table, String emptyTitle, String emptyDescription) {
         table.getStyleClass().add("modern-table");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox placeholder = new VBox(6);
@@ -275,7 +275,7 @@ final class ModernUI {
         table.setFixedCellSize(40);
     }
 
-    static StackPane imageBox(String label) {
+    public static StackPane imageBox(String label) {
         StackPane box = new StackPane();
         box.getStyleClass().add("image-box");
         box.setPrefSize(190, 145);
@@ -324,7 +324,7 @@ final class ModernUI {
         return name.substring(0, 19) + "...";
     }
 
-    static XYChart.Series<String, Number> series(String name, Number... values) {
+    public static XYChart.Series<String, Number> series(String name, Number... values) {
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName(name);
         for (int i = 0; i < values.length; i++) {
@@ -333,13 +333,13 @@ final class ModernUI {
         return series;
     }
 
-    static CategoryAxis categoryAxis() {
+    public static CategoryAxis categoryAxis() {
         CategoryAxis axis = new CategoryAxis();
         axis.setTickLabelFill(javafx.scene.paint.Color.web("#64748b"));
         return axis;
     }
 
-    static NumberAxis numberAxis() {
+    public static NumberAxis numberAxis() {
         NumberAxis axis = new NumberAxis();
         axis.setTickLabelFill(javafx.scene.paint.Color.web("#64748b"));
         return axis;
@@ -370,7 +370,7 @@ final class ModernUI {
         return (parts[0].substring(0, 1) + parts[parts.length - 1].substring(0, 1)).toUpperCase(Locale.ROOT);
     }
 
-    static VBox page(String title, String subtitle, Node content) {
+    public static VBox page(String title, String subtitle, Node content) {
         VBox page = new VBox(18);
         page.setPadding(new Insets(24));
         Label titleLabel = new Label(title);
@@ -383,7 +383,7 @@ final class ModernUI {
         return page;
     }
 
-    static ScrollPane scroll(Node content) {
+    public static ScrollPane scroll(Node content) {
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);

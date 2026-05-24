@@ -1,4 +1,7 @@
-package com.biddingapp.client.view;
+package com.biddingapp.client.controller;
+
+import com.biddingapp.client.helper.ModernUI;
+import com.biddingapp.client.view.Launcher;
 
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.Bid;
@@ -64,8 +67,9 @@ public class SellerController {
     private final Button btnMyProducts = new Button("Sản phẩm của tôi");
     private final Button btnWinner = new Button("Người thắng");
     private final Button btnNotifications = new Button("Thông báo");
-
     private TextField txtName;
+    private ComboBox<String> cbCategory;
+    private TextField txtCustomCategory;
     private ComboBox<String> cbCondition;
     private TextArea txtDescription;
     private TextField txtStartPrice;
@@ -80,6 +84,7 @@ public class SellerController {
     private Label imagePreviewLabel;
     private ImageView imagePreview;
     private String selectedImageToken;
+    private static final String CUSTOM_CATEGORY = "Khác";
 
     private TableView<Auction> myProductsTable;
     private TilePane myProductsGrid;
@@ -194,6 +199,21 @@ public class SellerController {
 
         txtName = new TextField();
         txtName.setPromptText("Ví dụ: Leica M6 Classic");
+        cbCategory = new ComboBox<>(FXCollections.observableArrayList(
+                store.categories().stream().map(Category::getName).toList()));
+        cbCategory.getItems().add(CUSTOM_CATEGORY);
+        if (!cbCategory.getItems().isEmpty()) {
+            cbCategory.getSelectionModel().select(0);
+        }
+        txtCustomCategory = new TextField();
+        txtCustomCategory.setPromptText("Nhập danh mục mới");
+        txtCustomCategory.setVisible(false);
+        txtCustomCategory.setManaged(false);
+        cbCategory.valueProperty().addListener((observable, oldValue, newValue) -> {
+            boolean custom = CUSTOM_CATEGORY.equals(newValue);
+            txtCustomCategory.setVisible(custom);
+            txtCustomCategory.setManaged(custom);
+        });
         cbCondition = new ComboBox<>(FXCollections.observableArrayList("Mới", "Như mới", "Đã sử dụng - tốt", "Cần bảo dưỡng"));
         cbCondition.getSelectionModel().select(1);
         txtDescription = new TextArea();
@@ -217,15 +237,17 @@ public class SellerController {
         form.setHgap(14);
         form.setVgap(12);
         addField(form, 0, "Tên sản phẩm", txtName);
-        addField(form, 1, "Tình trạng", cbCondition);
-        addField(form, 2, "Giá khởi điểm", txtStartPrice);
-        addField(form, 3, "Bước giá tối thiểu", txtMinStep);
-        addField(form, 4, "Giá mua ngay", txtBuyNowPrice);
-        addField(form, 5, "Ngày bắt đầu", dpStartDate);
-        addField(form, 6, "Giờ bắt đầu HH:mm", txtStartTime);
-        addField(form, 7, "Ngày kết thúc", dpEndDate);
-        addField(form, 8, "Giờ kết thúc HH:mm", txtEndTime);
-        addField(form, 9, "Vận chuyển", txtShipping);
+        addField(form, 1, "Danh mục", cbCategory);
+        addField(form, 2, "Danh mục khác", txtCustomCategory);
+        addField(form, 3, "Tình trạng", cbCondition);
+        addField(form, 4, "Giá khởi điểm", txtStartPrice);
+        addField(form, 5, "Bước giá tối thiểu", txtMinStep);
+        addField(form, 6, "Giá mua ngay", txtBuyNowPrice);
+        addField(form, 7, "Ngày bắt đầu", dpStartDate);
+        addField(form, 8, "Giờ bắt đầu HH:mm", txtStartTime);
+        addField(form, 9, "Ngày kết thúc", dpEndDate);
+        addField(form, 10, "Giờ kết thúc HH:mm", txtEndTime);
+        addField(form, 11, "Vận chuyển", txtShipping);
 
         imagePreview = new ImageView();
         imagePreview.setFitWidth(220);
@@ -407,7 +429,7 @@ public class SellerController {
             Long buyNow = txtBuyNowPrice.getText().isBlank() ? null : parseMoney(txtBuyNowPrice.getText());
             LocalDateTime start = toDateTime(dpStartDate.getValue(), txtStartTime.getText());
             LocalDateTime end = toDateTime(dpEndDate.getValue(), txtEndTime.getText());
-            Category category = store.categories().isEmpty() ? null : store.categories().get(0);
+            Category category = selectedCategory();
             auctionService.createProductAndAuction(ModernUI.SELLER_ID, category, txtName.getText(),
                     txtDescription.getText(), cbCondition.getValue(), startPrice, minStep, buyNow, start, end,
                     selectedImageToken, txtShipping.getText(), txtBuyerNote.getText());
@@ -423,6 +445,33 @@ public class SellerController {
         }
     }
 
+    private Category selectedCategory() {
+        String selected = cbCategory.getValue();
+        if (selected == null || selected.isBlank()) {
+            throw new IllegalArgumentException("Vui lòng chọn danh mục sản phẩm.");
+        }
+
+        if (CUSTOM_CATEGORY.equals(selected)) {
+            String customName = txtCustomCategory.getText().trim();
+            if (customName.isEmpty()) {
+                throw new IllegalArgumentException("Vui lòng nhập tên danh mục mới.");
+            }
+            return store.categories().stream()
+                    .filter(category -> category.getName().equalsIgnoreCase(customName))
+                    .findFirst()
+                    .orElseGet(() -> {
+                        Category category = new Category(store.nextId("c"), customName,
+                                "Danh mục do người bán tự nhập", LocalDateTime.now());
+                        store.categories().add(category);
+                        return category;
+                    });
+        }
+
+        return store.categories().stream()
+                .filter(category -> category.getName().equals(selected))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Danh mục không hợp lệ."));
+    }
     private void chooseImage() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Chọn ảnh sản phẩm");
@@ -453,6 +502,8 @@ public class SellerController {
         txtStartPrice.clear();
         txtMinStep.clear();
         txtBuyNowPrice.clear();
+        cbCategory.getSelectionModel().select(0);
+        txtCustomCategory.clear();
         selectedImageToken = null;
         imagePreview.setImage(null);
         imagePreviewLabel.setText("Chưa chọn ảnh");

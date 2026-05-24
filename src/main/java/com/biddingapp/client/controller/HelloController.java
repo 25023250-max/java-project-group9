@@ -1,4 +1,8 @@
-package com.biddingapp.client.view;
+package com.biddingapp.client.controller;
+
+import com.biddingapp.client.viewmodel.ProductTableItem;
+
+import com.biddingapp.client.view.Launcher;
 
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -26,12 +30,12 @@ public class HelloController implements Initializable {
 
     @FXML private TextField txtName, txtPrice, txtTime, txtBidAmount;
     @FXML private Button btnPlaceBid;
-    @FXML private TableView<Product> auctionTable;
-    @FXML private TableColumn<Product, String> colName, colPrice, colTime, colImage;
+    @FXML private TableView<ProductTableItem> auctionTable;
+    @FXML private TableColumn<ProductTableItem, String> colName, colPrice, colTime, colImage;
     @FXML private ListView<String> lvHistory;
 
     private ObservableList<String> historyList = FXCollections.observableArrayList();
-    private ObservableList<Product> productList = FXCollections.observableArrayList();
+    private ObservableList<ProductTableItem> productList = FXCollections.observableArrayList();
 
     private String selectedImagePath = "no-image";
 
@@ -49,7 +53,7 @@ public class HelloController implements Initializable {
         loadSounds();
 
         Timeline timeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
-            for (Product p : productList) {
+            for (ProductTableItem p : productList) {
                 p.tick();
             }
             auctionTable.refresh();
@@ -110,7 +114,7 @@ public class HelloController implements Initializable {
             String cmd = parts[0];
             switch (cmd) {
                 case "TIME":
-                    for (Product p : productList) {
+                    for (ProductTableItem p : productList) {
                         if (p.getName().equals(parts[1])) {
                             p.setRemainingSeconds(Integer.parseInt(parts[2]));
                             break;
@@ -122,7 +126,7 @@ public class HelloController implements Initializable {
                     boolean exists = productList.stream().anyMatch(p -> p.getName().equals(parts[1]));
                     if (!exists) {
                         String img = (parts.length > 4) ? parts[4] : "no-image";
-                        Product p = new Product(parts[1], img, parts[2], parts[3]);
+                        ProductTableItem p = new ProductTableItem(parts[1], img, parts[2], parts[3]);
 
                         // Nếu tin nhắn ADD từ Server có thêm tag đã duyệt (từ lịch sử cũ)
                         if (parts.length > 5 && parts[5].equals("TRUE")) {
@@ -137,7 +141,7 @@ public class HelloController implements Initializable {
 
                 case "APPROVED": // Khi Admin duyệt hàng
                     String approvedName = parts[1];
-                    for (Product p : productList) {
+                    for (ProductTableItem p : productList) {
                         if (p.getName().equals(approvedName)) {
                             p.setApproved(true);
                             break;
@@ -147,7 +151,7 @@ public class HelloController implements Initializable {
 
                 case "UPDATE_PRICE":
                 case "PRICE_UPDATE":
-                    for (Product p : productList) {
+                    for (ProductTableItem p : productList) {
                         if (p.getName().equals(parts[1])) {
                             p.setCurrentPrice(parts[2]);
                             if (bidSound != null) bidSound.play();
@@ -198,7 +202,7 @@ public class HelloController implements Initializable {
         }
 
         if (Launcher.socketClient != null) {
-            Product temp = new Product(name, selectedImagePath, price, timeStr);
+            ProductTableItem temp = new ProductTableItem(name, selectedImagePath, price, timeStr);
             String totalSeconds = String.valueOf(temp.getRemainingSeconds());
 
             // Gửi lệnh lên server qua SocketClient dùng chung, delimiter ";"
@@ -215,7 +219,7 @@ public class HelloController implements Initializable {
 
     @FXML
     protected void onPlaceBidClick() {
-        Product selected = auctionTable.getSelectionModel().getSelectedItem();
+        ProductTableItem selected = auctionTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
             showAlert("Thông báo", "Vui lòng chọn sản phẩm để đấu giá!", Alert.AlertType.WARNING);
             return;

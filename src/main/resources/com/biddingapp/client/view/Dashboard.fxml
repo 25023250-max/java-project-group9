@@ -5,7 +5,7 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
 
-<AnchorPane prefHeight="655.0" prefWidth="1166.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.biddingapp.client.view.HelloController">
+<AnchorPane prefHeight="655.0" prefWidth="1166.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.biddingapp.client.controller.HelloController">
    <children>
       <BorderPane layoutX="103.0" layoutY="11.0" prefHeight="275.0" prefWidth="993.0">
          <top>

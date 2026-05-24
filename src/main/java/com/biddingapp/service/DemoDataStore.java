@@ -58,7 +58,6 @@ public final class DemoDataStore {
         );
 
         categories.addAll(
-                new Category("c-watch", "Đồng hồ", "Đồng hồ cổ, đồng hồ sưu tầm", now.minusDays(100)),
                 new Category("c-tech", "Công nghệ", "Laptop, camera, thiết bị số", now.minusDays(100)),
                 new Category("c-art", "Nghệ thuật", "Tranh, tượng, đồ trang trí", now.minusDays(100)),
                 new Category("c-fashion", "Thời trang", "Túi xách, giày, phụ kiện", now.minusDays(100))

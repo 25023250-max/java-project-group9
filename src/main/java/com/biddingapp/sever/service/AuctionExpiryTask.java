@@ -1,6 +1,6 @@
-package com.biddingapp.server.service;
+package com.biddingapp.sever.service;
 
-import com.biddingapp.server.dao.AuctionDAO;
+import com.biddingapp.sever.dao.AuctionDAO;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;

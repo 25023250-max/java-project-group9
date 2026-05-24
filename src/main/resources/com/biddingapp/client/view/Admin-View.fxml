@@ -8,4 +8,4 @@
             stylesheets="@auction-pro.css"
             xmlns="http://javafx.com/javafx/21.0.6"
             xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.biddingapp.client.view.AdminController" />
+            fx:controller="com.biddingapp.client.controller.AdminController" />

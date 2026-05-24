@@ -1,9 +1,9 @@
 package com.biddingapp.client;
 
-import com.biddingapp.client.view.AdminController;
-import com.biddingapp.client.view.BidderController;
-import com.biddingapp.client.view.HelloController;
-import com.biddingapp.client.view.SellerController;
+import com.biddingapp.client.controller.AdminController;
+import com.biddingapp.client.controller.BidderController;
+import com.biddingapp.client.controller.HelloController;
+import com.biddingapp.client.controller.SellerController;
 
 import java.io.BufferedReader;
 import java.io.IOException;

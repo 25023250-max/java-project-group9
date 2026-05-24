@@ -1,4 +1,6 @@
-package com.biddingapp.client.view;
+package com.biddingapp.client.controller;
+
+import com.biddingapp.client.view.Launcher;
 
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;

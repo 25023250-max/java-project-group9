@@ -6,11 +6,9 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
+        <module name="biddingapp" />
         <module name="btl-java-nhom9" />
       </profile>
     </annotationProcessing>
-    <bytecodeTargetLevel>
-      <module name="biddingapp" target="21" />
-    </bytecodeTargetLevel>
   </component>
 </project>

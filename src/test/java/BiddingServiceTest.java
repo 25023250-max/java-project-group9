@@ -1,4 +1,8 @@
+import com.biddingapp.common.domain.auction.Auction;
+import com.biddingapp.sever.dao.AuctionDAO;
+import com.biddingapp.sever.service.BiddingService;
 import org.junit.jupiter.api.Test;
+import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -6,43 +10,72 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class BiddingServiceTest {
 
+    private static class MockAuctionDAO implements AuctionDAO {
+        private final Auction auction;
+
+        private MockAuctionDAO() {
+            this.auction = new Auction(
+                    1,
+                    1,
+                    100.0,
+                    10.0,
+                    LocalDateTime.now().minusMinutes(1),
+                    LocalDateTime.now().plusMinutes(10)
+            );
+            this.auction.setStatus(Auction.Status.ONGOING);
+        }
+
+        @Override
+        public Auction getAuctionById(int auctionId) {
+            return auctionId == 1 ? auction : null;
+        }
+
+        @Override
+        public void updateAuction(Auction auction) {
+            this.auction.setCurrentPrice(auction.getCurrentPrice());
+            this.auction.setWinnerId(auction.getWinnerId());
+            this.auction.setStatus(auction.getStatus());
+            this.auction.setEndTime(auction.getEndTime());
+        }
+    }
+
     @Test
     public void testConcurrentBidding() throws InterruptedException {
-        // 1. Setup Mock DAO và Service
+        // 1. Setup Mock DAO v� Service
         MockAuctionDAO mockDAO = new MockAuctionDAO();
-        // Giả sử có 1 cái bình cổ (ID = 1), giá khởi điểm = 100, bước giá = 10
+        // Gi? s? c� 1 c�i b�nh c? (ID = 1), gi� kh?i di?m = 100, bu?c gi� = 10
         BiddingService service = new BiddingService(mockDAO, null);
 
-        int numberOfThreads = 100; // Giả lập 100 người dùng
+        int numberOfThreads = 100; // Gi? l?p 100 ngu?i d�ng
         ExecutorService executor = Executors.newFixedThreadPool(numberOfThreads);
         CountDownLatch latch = new CountDownLatch(numberOfThreads);
 
-        // 2. 100 người dùng cùng 1 lúc bắn Request đặt giá 150
+        // 2. 100 ngu?i d�ng c�ng 1 l�c b?n Request d?t gi� 150
         for (int i = 0; i < numberOfThreads; i++) {
             final int userId = i;
             executor.submit(() -> {
                 try {
-                    // Tất cả cùng cố gắng đặt giá 150
+                    // T?t c? c�ng c? g?ng d?t gi� 150
                     service.placeBid(userId, 1, 150.0);
                 } catch (Exception e) {
-                    // 99 người sẽ bị văng Exception (vì người đầu tiên vào đã đổi giá lên 150 rồi)
+                    // 99 ngu?i s? b? vang Exception (v� ngu?i d?u ti�n v�o d� d?i gi� l�n 150 r?i)
                 } finally {
                     latch.countDown();
                 }
             });
         }
 
-        // Chờ cả 100 luồng chạy xong
+        // Ch? c? 100 lu?ng ch?y xong
         latch.await();
         executor.shutdown();
 
-        // 3. Kiểm tra kết quả (Assert)
+        // 3. Ki?m tra k?t qu? (Assert)
         Auction auction = mockDAO.getAuctionById(1);
 
-        // Giá chỉ được phép là 150 (Nếu ko có Lock, giá có thể bị sai)
+        // Gi� ch? du?c ph�p l� 150 (N?u ko c� Lock, gi� c� th? b? sai)
         assertEquals(150.0, auction.getCurrentPrice());
 
-        // Phải có đúng 1 người chiến thắng được ghi nhận
+        // Ph?i c� d�ng 1 ngu?i chi?n th?ng du?c ghi nh?n
         assertTrue(auction.getWinnerId() >= 0 && auction.getWinnerId() < 100);
     }
 }

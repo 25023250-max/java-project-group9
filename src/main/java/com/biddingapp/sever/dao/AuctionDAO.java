@@ -1,4 +1,4 @@
-package com.biddingapp.server.dao;
+package com.biddingapp.sever.dao;
 
 import com.biddingapp.common.domain.auction.Auction; // Import từ common
 

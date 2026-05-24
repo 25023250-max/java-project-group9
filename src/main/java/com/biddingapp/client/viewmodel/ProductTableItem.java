@@ -1,15 +1,15 @@
-package com.biddingapp.client.view;
+package com.biddingapp.client.viewmodel;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
-public class Product {
+public class ProductTableItem {
     private final StringProperty name;
     private final StringProperty price;
-    private final StringProperty time;       // Hiển thị: "23:15 → 23:45" hoặc "CHỜ DUYỆT"
+    private final StringProperty time;
     private final StringProperty imagePath;
-    private final StringProperty status;     // CHỜ DUYỆT / ĐANG ĐẤU GIÁ / KẾT THÚC
-    private final StringProperty seller;     // Tên người bán
+    private final StringProperty status;
+    private final StringProperty seller;
 
     private int remainingSeconds;
     private boolean approved = false;
@@ -17,32 +17,30 @@ public class Product {
     private String startTime = "--:--";
     private String endTime = "--:--";
 
-    public Product(String name, String imagePath, String price, String timeInput) {
+    public ProductTableItem(String name, String imagePath, String price, String timeInput) {
         this.name = new SimpleStringProperty(name);
         this.imagePath = new SimpleStringProperty(imagePath);
         this.price = new SimpleStringProperty(price);
-        this.status = new SimpleStringProperty("CHỜ DUYỆT");
+        this.status = new SimpleStringProperty("CHO DUYET");
         this.seller = new SimpleStringProperty("--");
 
         this.remainingSeconds = parseTimeInput(timeInput);
-        this.time = new SimpleStringProperty("CHỜ DUYỆT");
+        this.time = new SimpleStringProperty("CHO DUYET");
     }
 
-    // --- TRẠNG THÁI DUYỆT ---
     public void setApproved(boolean approved) {
         this.approved = approved;
         if (approved) {
-            this.status.set("ĐANG ĐẤU GIÁ");
+            this.status.set("DANG DAU GIA");
             updateTimeDisplay();
         } else {
-            this.status.set("CHỜ DUYỆT");
-            this.time.set("CHỜ DUYỆT");
+            this.status.set("CHO DUYET");
+            this.time.set("CHO DUYET");
         }
     }
 
     public boolean isApproved() { return approved; }
 
-    // --- THỜI GIAN BẮT ĐẦU / KẾT THÚC ---
     public void setStartTime(String startTime) { this.startTime = startTime; updateTimeDisplay(); }
     public void setEndTime(String endTime) { this.endTime = endTime; updateTimeDisplay(); }
     public String getStartTime() { return startTime; }
@@ -50,25 +48,22 @@ public class Product {
 
     private void updateTimeDisplay() {
         if (approved && remainingSeconds > 0) {
-            this.time.set(startTime + " → " + endTime + "  (" + formatTime(remainingSeconds) + ")");
+            this.time.set(startTime + " -> " + endTime + "  (" + formatTime(remainingSeconds) + ")");
         } else if (approved && remainingSeconds <= 0) {
-            this.time.set(startTime + " → " + endTime + "  (KẾT THÚC)");
-            this.status.set("KẾT THÚC");
+            this.time.set(startTime + " -> " + endTime + "  (KET THUC)");
+            this.status.set("KET THUC");
         } else {
-            this.time.set("CHỜ DUYỆT");
+            this.time.set("CHO DUYET");
         }
     }
 
-    // --- BƯỚC GIÁ ---
     public void setBidStep(long bidStep) { this.bidStep = bidStep; }
     public long getBidStep() { return bidStep; }
 
-    // --- NGƯỜI BÁN ---
     public void setSeller(String seller) { this.seller.set(seller); }
     public String getSeller() { return seller.get(); }
     public StringProperty sellerProperty() { return seller; }
 
-    // --- XỬ LÝ THỜI GIAN ---
     private int parseTimeInput(String input) {
         if (input == null || input.isEmpty()) return 0;
         String cleanInput = input.trim().toLowerCase();
@@ -89,13 +84,12 @@ public class Product {
     }
 
     private String formatTime(int totalSeconds) {
-        if (totalSeconds <= 0) return "KẾT THÚC";
+        if (totalSeconds <= 0) return "KET THUC";
         int mins = totalSeconds / 60;
         int secs = totalSeconds % 60;
         return String.format("%02d:%02d", mins, secs);
     }
 
-    // Chỉ đếm ngược khi đã được duyệt
     public void tick() {
         if (approved && remainingSeconds > 0) {
             remainingSeconds--;
@@ -113,12 +107,10 @@ public class Product {
         }
     }
 
-    // --- GETTERS ---
     public String getName() { return name.get(); }
     public String getPrice() { return price.get(); }
     public int getRemainingSeconds() { return remainingSeconds; }
 
-    // --- PROPERTY BINDINGS ---
     public StringProperty nameProperty() { return name; }
     public StringProperty priceProperty() { return price; }
     public StringProperty timeProperty() { return time; }
