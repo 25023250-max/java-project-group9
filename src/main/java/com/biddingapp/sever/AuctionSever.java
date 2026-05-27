@@ -1,6 +1,7 @@
 package com.biddingapp.sever;
 
 import com.biddingapp.database.DatabaseStore;
+import com.biddingapp.common.NetworkConfig;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.User;
 import com.biddingapp.model.Wallet;
@@ -11,6 +12,7 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -29,10 +31,11 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 class AuctionServer {
-    private static final int PORT = 1234;
+    private static final int PORT = NetworkConfig.serverPort();
 
     private static final Set<PrintWriter> clientWriters = Collections.synchronizedSet(new HashSet<>());
     private static final List<ServerProduct> inventory = Collections.synchronizedList(new ArrayList<>());
+    private static final List<ServerBid> bidHistory = Collections.synchronizedList(new ArrayList<>());
     private static final Map<String, String> lastBidders = Collections.synchronizedMap(new HashMap<>());
     private static final Map<String, Long> userBalances = Collections.synchronizedMap(new HashMap<>());
     private static final Map<String, Integer> bidCounts = Collections.synchronizedMap(new HashMap<>());
@@ -102,18 +105,20 @@ class AuctionServer {
         String seller;
         int remainingSeconds;
         long bidStep;
+        long buyNowPrice;
         boolean isApproved;
         String status = "PENDING";
         String startTime = "--:--";
         String endTime = "--:--";
 
-        ServerProduct(String name, String price, int time, String imagePath, String seller, long bidStep) {
+        ServerProduct(String name, String price, int time, String imagePath, String seller, long bidStep, long buyNowPrice) {
             this.name = name;
             this.price = price;
             this.remainingSeconds = time;
             this.imagePath = imagePath;
             this.seller = seller;
             this.bidStep = bidStep;
+            this.buyNowPrice = buyNowPrice;
         }
 
         String toAddMsg() {
@@ -121,6 +126,24 @@ class AuctionServer {
                     + ";" + (isApproved ? "TRUE" : "FALSE")
                     + ";" + startTime + ";" + endTime
                     + ";" + bidStep + ";" + seller + ";" + status;
+        }
+    }
+
+    private static class ServerBid {
+        String productName;
+        long amount;
+        String bidder;
+        String time;
+
+        ServerBid(String productName, long amount, String bidder, String time) {
+            this.productName = productName;
+            this.amount = amount;
+            this.bidder = bidder;
+            this.time = time;
+        }
+
+        String toSyncMsg() {
+            return "BID_SYNC;" + productName + ";" + amount + ";" + bidder + ";" + time;
         }
     }
 
@@ -136,8 +159,8 @@ class AuctionServer {
         @Override
         public void run() {
             try {
-                BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-                out = new PrintWriter(socket.getOutputStream(), true);
+                BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
 
                 String firstLine = in.readLine();
                 if (firstLine != null) {
@@ -256,11 +279,31 @@ class AuctionServer {
             long step = parseLong(value(parts, 3, "1"), 1);
             int minutes = (int) parseLong(value(parts, 4, "1"), 1);
             String image = value(parts, 5, "");
+            long buyNow = parseLong(value(parts, 6, "0"), 0);
 
-            ServerProduct product = new ServerProduct(name, price, minutes * 60, image, clientName, step);
-            inventory.add(product);
+            ServerProduct product;
+            synchronized (inventory) {
+                product = inventory.stream()
+                        .filter(item -> item.name.equalsIgnoreCase(name.trim()))
+                        .filter(item -> item.seller.equalsIgnoreCase(clientName))
+                        .filter(item -> !item.isApproved)
+                        .findFirst()
+                        .orElse(null);
+                if (product == null) {
+                    product = new ServerProduct(name.trim(), price, minutes * 60, image, clientName, step, buyNow);
+                    inventory.add(product);
+                } else {
+                    product.price = price;
+                    product.remainingSeconds = minutes * 60;
+                    product.imagePath = image;
+                    product.bidStep = step;
+                    product.buyNowPrice = buyNow;
+                    product.status = "PENDING";
+                }
+            }
+            out.println("POST_PRODUCT_OK;" + product.name);
             broadcast(product.toAddMsg());
-            broadcast("HIS;NEW;" + clientName + " dang hang: " + name + ";" + time);
+            broadcast("HIS;NEW;" + clientName + " dang hang: " + product.name + ";" + time);
         }
 
         private void handleBidRequest(String[] parts, String time) {
@@ -271,7 +314,7 @@ class AuctionServer {
             ServerProduct target = null;
             synchronized (inventory) {
                 for (ServerProduct product : inventory) {
-                    if (product.name.equals(productName) && product.isApproved && product.remainingSeconds > 0) {
+                    if (product.name.equalsIgnoreCase(productName.trim()) && product.isApproved && product.remainingSeconds > 0) {
                         target = product;
                         break;
                     }
@@ -297,9 +340,16 @@ class AuctionServer {
             lastBidders.put(productName, clientName);
             int count = bidCounts.getOrDefault(productName, 0) + 1;
             bidCounts.put(productName, count);
+            bidHistory.add(new ServerBid(productName, bidAmount, clientName, time));
 
             broadcast("PRICE_UPDATE;" + productName + ";" + bidAmount + ";" + clientName + ";" + count);
             broadcast("HIS;BID;" + clientName + " tra " + bidAmount + " cho " + productName + ";" + time);
+            if (target.buyNowPrice > 0 && bidAmount >= target.buyNowPrice) {
+                target.remainingSeconds = 0;
+                target.status = "ENDED";
+                broadcast("TIME;" + target.name + ";0");
+                handleEndAuction(target);
+            }
         }
 
         private void handleApprove(String[] parts) {
@@ -341,6 +391,11 @@ class AuctionServer {
             synchronized (inventory) {
                 for (ServerProduct product : inventory) {
                     out.println(product.toAddMsg());
+                }
+            }
+            synchronized (bidHistory) {
+                for (ServerBid bid : bidHistory) {
+                    out.println(bid.toSyncMsg());
                 }
             }
         }

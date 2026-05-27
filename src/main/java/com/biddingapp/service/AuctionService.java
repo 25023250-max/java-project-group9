@@ -26,6 +26,7 @@ public class AuctionService {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Ten san pham khong duoc rong.");
         }
+        String cleanName = name.trim();
         if (startPrice <= 0 || minStep <= 0) {
             throw new IllegalArgumentException("Gia khoi diem va buoc gia phai lon hon 0.");
         }
@@ -40,9 +41,41 @@ public class AuctionService {
                 ? store.categories().stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Chua co danh muc mac dinh."))
                 : category;
 
+        var existingProduct = store.products().stream()
+                .filter(product -> product.getSellerId().equals(sellerId))
+                .filter(product -> product.getName().trim().equalsIgnoreCase(cleanName))
+                .filter(product -> store.auctionByProductId(product.getId())
+                        .map(auction -> auction.getStatus() == DomainEnums.AuctionStatus.PENDING_APPROVAL
+                                || auction.getStatus() == DomainEnums.AuctionStatus.REJECTED
+                                || auction.getStatus() == DomainEnums.AuctionStatus.CANCELLED)
+                        .orElse(false))
+                .findFirst();
+        if (existingProduct.isPresent()) {
+            com.biddingapp.model.Product product = existingProduct.get();
+            Auction auction = store.auctionByProductId(product.getId()).orElseThrow();
+            product.setName(cleanName);
+            product.setCategoryId(productCategory.getId());
+            product.setDescription(description == null ? "" : description);
+            product.setCondition(condition);
+            product.setImage(image);
+            product.setStatus(DomainEnums.ProductStatus.PENDING_APPROVAL);
+            product.setBuyNowPrice(buyNowPrice);
+            product.setShippingInfo(shippingInfo);
+            product.setBuyerNote(buyerNote);
+            auction.setStartPrice(startPrice);
+            auction.setCurrentPrice(startPrice);
+            auction.setMinStep(minStep);
+            auction.setStartTime(startTime);
+            auction.setEndTime(endTime);
+            auction.setStatus(DomainEnums.AuctionStatus.PENDING_APPROVAL);
+            persistProduct(product);
+            persistAuction(auction);
+            return auction;
+        }
+
         String productId = store.nextId("p");
         com.biddingapp.model.Product product = new com.biddingapp.model.Product(productId, sellerId, productCategory.getId(),
-                name, description == null ? "" : description, image, condition,
+                cleanName, description == null ? "" : description, image, condition,
                 DomainEnums.ProductStatus.PENDING_APPROVAL, buyNowPrice, shippingInfo, buyerNote, LocalDateTime.now());
         Auction auction = new Auction(store.nextId("a"), productId, startPrice, startPrice, minStep, startTime,
                 endTime, DomainEnums.AuctionStatus.PENDING_APPROVAL, null, null, LocalDateTime.now());
@@ -51,10 +84,10 @@ public class AuctionService {
         store.auctions().add(0, auction);
         persistProduct(product);
         persistAuction(auction);
-        notificationService.notifyAdmins("San pham moi cho duyet", name + " vua duoc Seller gui len.",
+        notificationService.notifyAdmins("San pham moi cho duyet", cleanName + " vua duoc Seller gui len.",
                 DomainEnums.NotificationType.PRODUCT);
         notificationService.notifyUser(sellerId, "Da gui san pham cho duyet",
-                name + " dang o trang thai cho admin duyet.", DomainEnums.NotificationType.PRODUCT);
+                cleanName + " dang o trang thai cho admin duyet.", DomainEnums.NotificationType.PRODUCT);
         return auction;
     }
 
@@ -150,6 +183,9 @@ public class AuctionService {
                 bidder.getFullName() + " bid " + amount + " cho " + product.getName(), DomainEnums.NotificationType.BID);
         notificationService.notifyUser(bidderId, "Dat gia thanh cong",
                 "Ban dang dan dau phien " + product.getName(), DomainEnums.NotificationType.BID);
+        if (product.getBuyNowPrice() != null && amount >= product.getBuyNowPrice()) {
+            finishAuction(auction);
+        }
         return bid;
     }
 

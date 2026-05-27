@@ -29,9 +29,11 @@ public class SocketClient {
     private static final String CMD_APPROVED = "APPROVED";
     private static final String CMD_AUCTION_FINISH = "AUCTION_FINISH";
     private static final String CMD_BALANCE_UPDATE = "BALANCE_UPDATE";
+    private static final String CMD_BID_SYNC = "BID_SYNC";
     private static final String CMD_ERROR = "ERROR";
     private static final String CMD_ORDER_UPDATE = "ORDER_UPDATE";
     private static final String CMD_PRICE_UPDATE = "PRICE_UPDATE";
+    private static final String CMD_POST_PRODUCT_OK = "POST_PRODUCT_OK";
     private static final String CMD_REJECT = "REJECT";
     private static final String CMD_SELLER_STATS = "SELLER_STATS";
     private static final String CMD_SYNC_STATS = "SYNC_STATS";
@@ -164,6 +166,11 @@ public class SocketClient {
                     parseLong(value(parts, 2, "0"), 0),
                     value(parts, 1, "--")
             );
+            case CMD_BID_SYNC -> controller.onNewBidReceived(
+                    value(parts, 3, "--"),
+                    parseLong(value(parts, 2, "0"), 0),
+                    value(parts, 1, "--")
+            );
             case CMD_SYNC_STATS -> controller.syncStats(
                     parseLong(value(parts, 1, "0"), 0),
                     (int) parseLong(value(parts, 2, "0"), 0)
@@ -188,6 +195,7 @@ public class SocketClient {
                     value(parts, 3, "WAITING"),
                     value(parts, 4, "AWAITING_PAYMENT")
             );
+            case CMD_ERROR -> controller.onServerError(value(parts, 1, "Co loi tu may chu."));
             default -> logIgnored(command);
         }
     }
@@ -228,6 +236,11 @@ public class SocketClient {
                     parseLong(value(parts, 2, "0"), 0),
                     value(parts, 3, "--")
             );
+            case CMD_BID_SYNC -> controller.onPriceUpdated(
+                    value(parts, 1, "--"),
+                    parseLong(value(parts, 2, "0"), 0),
+                    value(parts, 3, "--")
+            );
             case CMD_REJECT -> controller.onProductRemoved(value(parts, 1, ""));
             case CMD_ORDER_UPDATE -> controller.onOrderUpdated(
                     value(parts, 1, "--"),
@@ -235,6 +248,11 @@ public class SocketClient {
                     value(parts, 3, "WAITING"),
                     value(parts, 4, "AWAITING_PAYMENT")
             );
+            case CMD_POST_PRODUCT_OK -> controller.onServerNotice(
+                    "May chu da nhan san pham",
+                    value(parts, 1, "San pham") + " dang cho admin duyet."
+            );
+            case CMD_ERROR -> controller.onServerError(value(parts, 1, "Co loi tu may chu."));
             default -> logIgnored(command);
         }
     }
@@ -263,6 +281,12 @@ public class SocketClient {
                     parseLong(value(parts, 2, "0"), 0),
                     value(parts, 3, "--"),
                     (int) parseLong(value(parts, 4, "0"), 0)
+            );
+            case CMD_BID_SYNC -> controller.onPriceUpdated(
+                    value(parts, 1, "--"),
+                    parseLong(value(parts, 2, "0"), 0),
+                    value(parts, 3, "--"),
+                    0
             );
             case CMD_BALANCE_UPDATE -> controller.updateBalanceFromServer(
                     parseLong(value(parts, parts.length >= 3 ? 2 : 1, "0"), 0)

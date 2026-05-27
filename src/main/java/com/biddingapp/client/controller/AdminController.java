@@ -336,14 +336,14 @@ public class AdminController {
     private void showLogs() {
         ModernUI.setActive(btnLogs, btnDashboard, btnUsers, btnAuctions, btnTransactions, btnReports, btnLogs);
         TableView<AdminLog> logTable = new TableView<>();
-        ModernUI.setupTable(logTable, "Chua co nhat ky", "Hanh dong admin se duoc luu lai tai day.");
+        ModernUI.setupTable(logTable, "Chưa có nhật ký", "Hành động admin sẽ được lưu lại tại đây.");
         logTable.getColumns().addAll(
                 ModernUI.column("Admin", 150, l -> userName(l.getAdminId())),
-                ModernUI.column("Hanh dong", 180, AdminLog::getAction),
-                ModernUI.column("Mo ta", 420, AdminLog::getDescription),
-                ModernUI.column("Thoi gian", 160, l -> ModernUI.dateTime(l.getCreatedAt())));
+                ModernUI.column("Hành động", 180, AdminLog::getAction),
+                ModernUI.column("Mô tả", 420, AdminLog::getDescription),
+                ModernUI.column("Thời gian", 160, l -> ModernUI.dateTime(l.getCreatedAt())));
         logTable.setItems(store.adminLogs());
-        root.setCenter(wrap(ModernUI.page("Nhat ky Admin", "Lich su duyet, khoa tai khoan, huy phien, xu ly bao cao.", logTable)));
+        root.setCenter(wrap(ModernUI.page("Nhật ký Admin", "Lịch sử duyệt, khóa tài khoản, hủy phiên, xử lý báo cáo.", logTable)));
     }
 
     private void updateAuctionDetail(Auction auction) {
@@ -364,6 +364,14 @@ public class AdminController {
                 .filter(b -> b.getAuctionId().equals(auction.getId()))
                 .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
                 .map(b -> userName(b.getBidderId()) + " - " + ModernUI.money(b.getAmount()) + " - " + ModernUI.dateTime(b.getCreatedAt()))
+                .toList());
+        ListView<String> bidders = new ListView<>();
+        bidders.setPrefHeight(90);
+        bidders.getItems().setAll(store.bids().stream()
+                .filter(b -> b.getAuctionId().equals(auction.getId()))
+                .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
+                .map(b -> userName(b.getBidderId()))
+                .distinct()
                 .toList());
 
         Button approve = ModernUI.primaryButton("Duyệt đăng");
@@ -417,6 +425,12 @@ public class AdminController {
                 new javafx.scene.control.Label("Người thắng: " + (auction.getWinnerId() == null ? "--" : userName(auction.getWinnerId()))),
                 new javafx.scene.control.Label("Lịch sử bid"), bidHistory,
                 approve, reject, cancel, lock, warnSeller);
+        int historyIndex = auctionDetail.getChildren().indexOf(bidHistory);
+        if (historyIndex >= 0) {
+            auctionDetail.getChildren().add(historyIndex - 1, bidders);
+            auctionDetail.getChildren().add(historyIndex - 1, new javafx.scene.control.Label("Nguoi tham gia tra gia"));
+            auctionDetail.getChildren().add(historyIndex - 1, new javafx.scene.control.Label("So nguoi tham gia: " + bidders.getItems().size()));
+        }
     }
 
     private void refreshVisible() {
@@ -665,6 +679,7 @@ public class AdminController {
 
     public void onNewBidReceived(String bidder, long amount, String product) {
         Platform.runLater(() -> {
+            store.recordSocketBid(product, amount, bidder, null);
             notificationService.notifyAdmins("Bid mới", bidder + " bid " + ModernUI.money(amount) + " cho " + product,
                     DomainEnums.NotificationType.BID);
             refreshVisible();
@@ -717,6 +732,10 @@ public class AdminController {
                     parseEnum(DomainEnums.OrderStatus.class, orderStatus, DomainEnums.OrderStatus.AWAITING_PAYMENT));
             refreshVisible();
         });
+    }
+
+    public void onServerError(String message) {
+        Platform.runLater(() -> showError(message));
     }
 
     private long parseLong(String value) {

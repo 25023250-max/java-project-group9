@@ -397,6 +397,14 @@ public class SellerController {
                 .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
                 .map(b -> userName(b.getBidderId()) + " - " + ModernUI.money(b.getAmount()) + " - " + ModernUI.dateTime(b.getCreatedAt()))
                 .toList());
+        ListView<String> bidders = new ListView<>();
+        bidders.setPrefHeight(90);
+        bidders.getItems().setAll(store.bids().stream()
+                .filter(b -> b.getAuctionId().equals(auction.getId()))
+                .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
+                .map(b -> userName(b.getBidderId()))
+                .distinct()
+                .toList());
 
         productDetail.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new Label("Sản phẩm: " + product.getName()),
@@ -430,12 +438,18 @@ public class SellerController {
             LocalDateTime start = toDateTime(dpStartDate.getValue(), txtStartTime.getText());
             LocalDateTime end = toDateTime(dpEndDate.getValue(), txtEndTime.getText());
             Category category = selectedCategory();
-            auctionService.createProductAndAuction(ModernUI.SELLER_ID, category, txtName.getText(),
+            String productName = txtName.getText().trim();
+            if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+                throw new IllegalStateException("Chua ket noi duoc may chu dau gia. Hay kiem tra IP server va port 1234.");
+            }
+            auctionService.createProductAndAuction(ModernUI.SELLER_ID, category, productName,
                     txtDescription.getText(), cbCondition.getValue(), startPrice, minStep, buyNow, start, end,
                     selectedImageToken, txtShipping.getText(), txtBuyerNote.getText());
-            if (Launcher.socketClient != null) {
-                Launcher.socketClient.send("POST_PRODUCT;" + txtName.getText().trim() + ";" + startPrice + ";" +
-                        minStep + ";" + java.time.Duration.between(start, end).toMinutes() + ";" + selectedImageToken);
+            boolean sent = Launcher.socketClient.send("POST_PRODUCT;" + productName + ";" + startPrice + ";" +
+                    minStep + ";" + java.time.Duration.between(start, end).toMinutes() + ";" + selectedImageToken + ";"
+                    + (buyNow == null ? "" : buyNow));
+            if (!sent) {
+                throw new IllegalStateException("Khong gui duoc san pham len may chu dau gia.");
             }
             showInfo("Thành công", "Sản phẩm đã gửi cho Admin duyệt.");
             clearForm();
@@ -836,17 +850,7 @@ public class SellerController {
 
     public void onPriceUpdated(String prod, long price, String bidder) {
         Platform.runLater(() -> {
-            store.products().stream()
-                    .filter(product -> product.getName().equalsIgnoreCase(prod))
-                    .findFirst()
-                    .flatMap(product -> store.auctionByProductId(product.getId()))
-                    .ifPresent(auction -> {
-                        auction.setCurrentPrice(price);
-                        store.users().stream()
-                                .filter(user -> user.getFullName().equalsIgnoreCase(bidder))
-                                .findFirst()
-                                .ifPresent(user -> auction.setLeadingBidderId(user.getId()));
-                    });
+            store.recordSocketBid(prod, price, bidder, null);
             refreshVisibleTables();
         });
     }
@@ -884,6 +888,14 @@ public class SellerController {
             store.removeByProductName(name);
             refreshVisibleTables();
         });
+    }
+
+    public void onServerNotice(String title, String message) {
+        Platform.runLater(() -> showInfo(title, message));
+    }
+
+    public void onServerError(String message) {
+        Platform.runLater(() -> showError(message));
     }
 
     private long parseMoneySafe(String value) {

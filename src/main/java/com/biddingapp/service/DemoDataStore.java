@@ -164,9 +164,10 @@ public final class DemoDataStore {
 
     public synchronized Auction upsertSocketAuction(String name, long price, int remainingSeconds, String image,
                                                     boolean approved, long minStep, String sellerName, String statusText) {
+        String cleanName = name == null ? "San pham" : name.trim();
         User seller = findOrCreateUserByName(sellerName, DomainEnums.Role.SELLER);
         Optional<com.biddingapp.model.Product> existingProduct = products.stream()
-                .filter(product -> product.getName().equalsIgnoreCase(name))
+                .filter(product -> product.getName().trim().equalsIgnoreCase(cleanName))
                 .findFirst();
         LocalDateTime now = LocalDateTime.now();
         DomainEnums.AuctionStatus auctionStatus = socketAuctionStatus(approved, remainingSeconds, statusText);
@@ -175,10 +176,11 @@ public final class DemoDataStore {
         com.biddingapp.model.Product product;
         if (existingProduct.isPresent()) {
             product = existingProduct.get();
+            product.setName(cleanName);
             product.setImage(image);
             product.setStatus(productStatus);
         } else {
-            product = new com.biddingapp.model.Product(nextId("p"), seller.getId(), defaultCategoryId(), name,
+            product = new com.biddingapp.model.Product(nextId("p"), seller.getId(), defaultCategoryId(), cleanName,
                     "Sản phẩm được đồng bộ từ máy chủ, đang chờ bổ sung mô tả chi tiết.",
                     image, "Chưa cập nhật", productStatus, null,
                     "Chưa cập nhật", "Chưa cập nhật", now);
@@ -328,10 +330,47 @@ public final class DemoDataStore {
                 });
     }
 
+    public synchronized Optional<Bid> recordSocketBid(String productName, long amount, String bidderName, String bidderIdOverride) {
+        Optional<com.biddingapp.model.Product> productOpt = products.stream()
+                .filter(product -> product.getName().equalsIgnoreCase(productName))
+                .findFirst();
+        if (productOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Optional<Auction> auctionOpt = auctionByProductId(productOpt.get().getId());
+        if (auctionOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Auction auction = auctionOpt.get();
+        User bidder = bidderBySocketName(bidderName, bidderIdOverride);
+        auction.setCurrentPrice(amount);
+        auction.setLeadingBidderId(bidder.getId());
+
+        Optional<Bid> existing = bids.stream()
+                .filter(bid -> bid.getAuctionId().equals(auction.getId()))
+                .filter(bid -> bid.getBidderId().equals(bidder.getId()))
+                .filter(bid -> bid.getAmount() == amount)
+                .findFirst();
+        if (existing.isPresent()) {
+            persistAuction(auction);
+            return existing;
+        }
+
+        Bid bid = new Bid(nextId("b"), auction.getId(), bidder.getId(), amount, LocalDateTime.now());
+        bids.add(0, bid);
+        persistUser(bidder);
+        persistAuction(auction);
+        persistBid(bid);
+        return Optional.of(bid);
+    }
+
     private User findOrCreateUserByName(String name, DomainEnums.Role role) {
         String safeName = (name == null || name.isBlank()) ? role.name().toLowerCase() : name.trim();
         return users.stream()
-                .filter(user -> user.getFullName().equalsIgnoreCase(safeName))
+                .filter(user -> user.getFullName().equalsIgnoreCase(safeName)
+                        || user.getUsername().equalsIgnoreCase(safeName))
                 .findFirst()
                 .orElseGet(() -> {
                     User user = new User(nextId("u"), safeName, safeName.toLowerCase().replaceAll("\\s+", "") + "@auctionpro.vn",
@@ -344,6 +383,22 @@ public final class DemoDataStore {
                     persistWallet(wallet);
                     return user;
                 });
+    }
+
+    private User bidderBySocketName(String bidderName, String bidderIdOverride) {
+        if (bidderIdOverride != null && !bidderIdOverride.isBlank()) {
+            Optional<User> override = userById(bidderIdOverride);
+            if (override.isPresent()) {
+                User user = override.get();
+                if (bidderName != null && !bidderName.isBlank()) {
+                    user.setUsername(bidderName.trim());
+                    user.setFullName(bidderName.trim());
+                    persistUser(user);
+                }
+                return user;
+            }
+        }
+        return findOrCreateUserByName(bidderName, DomainEnums.Role.BIDDER);
     }
 
     private void persistUser(User user) {
@@ -388,6 +443,15 @@ public final class DemoDataStore {
             DatabaseStore.getInstance().orders().save(order);
         } catch (RuntimeException e) {
             System.err.println("[DB] Khong luu duoc order " + order.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void persistBid(Bid bid) {
+        if (!DatabaseSettings.isEnabled()) return;
+        try {
+            DatabaseStore.getInstance().bids().insert(bid);
+        } catch (RuntimeException e) {
+            System.err.println("[DB] Khong luu duoc bid " + bid.getId() + ": " + e.getMessage());
         }
     }
 
