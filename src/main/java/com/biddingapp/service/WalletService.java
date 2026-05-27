@@ -39,32 +39,21 @@ public class WalletService {
     public synchronized void holdBid(String userId, long amount, String description) {
         Wallet wallet = wallet(userId);
         if (wallet.getBalance() < amount) {
-            throw new IllegalArgumentException("So du kha dung khong du de tam giu gia bid.");
+            throw new IllegalArgumentException("So du kha dung khong du de dat gia.");
         }
-        wallet.setBalance(wallet.getBalance() - amount);
-        wallet.setFrozenBalance(wallet.getFrozenBalance() + amount);
-        persistWallet(wallet);
-        addTransaction(userId, DomainEnums.WalletTransactionType.BID_HOLD, amount, description);
+        // Bid validation only. Money is charged when the bidder pays after winning.
     }
 
     public synchronized void releaseHold(String userId, long amount, String description) {
-        Wallet wallet = wallet(userId);
-        long releaseAmount = Math.min(amount, wallet.getFrozenBalance());
-        wallet.setFrozenBalance(wallet.getFrozenBalance() - releaseAmount);
-        wallet.setBalance(wallet.getBalance() + releaseAmount);
-        persistWallet(wallet);
-        addTransaction(userId, DomainEnums.WalletTransactionType.OUTBID_REFUND, releaseAmount, description);
+        // No-op: the wallet no longer reserves bid money.
     }
 
     public synchronized void capturePayment(String userId, long amount, String description) {
         Wallet wallet = wallet(userId);
-        if (wallet.getFrozenBalance() >= amount) {
-            wallet.setFrozenBalance(wallet.getFrozenBalance() - amount);
-        } else if (wallet.getBalance() >= amount) {
-            wallet.setBalance(wallet.getBalance() - amount);
-        } else {
+        if (wallet.getBalance() < amount) {
             throw new IllegalArgumentException("So du vi khong du de thanh toan.");
         }
+        wallet.setBalance(wallet.getBalance() - amount);
         wallet.setTotalSpent(wallet.getTotalSpent() + amount);
         persistWallet(wallet);
         addTransaction(userId, DomainEnums.WalletTransactionType.WIN_PAYMENT, amount, description);
@@ -78,8 +67,14 @@ public class WalletService {
     }
 
     private Wallet wallet(String userId) {
-        return store.walletByUserId(userId)
+        Wallet wallet = store.walletByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Khong tim thay vi cua nguoi dung."));
+        if (wallet.getFrozenBalance() > 0) {
+            wallet.setBalance(wallet.getBalance() + wallet.getFrozenBalance());
+            wallet.setFrozenBalance(0);
+            persistWallet(wallet);
+        }
+        return wallet;
     }
 
     private void addTransaction(String userId, DomainEnums.WalletTransactionType type, long amount, String description) {

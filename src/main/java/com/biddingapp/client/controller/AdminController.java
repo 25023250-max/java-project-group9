@@ -119,6 +119,9 @@ public class AdminController {
                 ModernUI.statCard("H", "Ví đang tạm giữ", String.valueOf(frozenWallets), "Có tiền giữ bid/đơn", "tone-red"),
                 ModernUI.statCard("L", "Tài khoản bị khóa", String.valueOf(locked), "Cần theo dõi", "tone-amber"));
 
+        if (stats2.getChildren().size() > 1) {
+            stats2.getChildren().remove(1);
+        }
         BarChart<String, Number> revenueChart = new BarChart<>(ModernUI.categoryAxis(), ModernUI.numberAxis());
         revenueChart.setLegendVisible(true);
         revenueChart.setAnimated(false);
@@ -241,7 +244,7 @@ public class AdminController {
         walletGrid.setTileAlignment(Pos.TOP_LEFT);
 
         refreshWalletGrid();
-        root.setCenter(wrap(ModernUI.page("Ví hệ thống", "Giám sát số dư, tiền tạm giữ, đã nạp và đã chi của người dùng.", walletGrid)));
+        root.setCenter(wrap(ModernUI.page("Ví hệ thống", "Giám sát số dư, đã nạp và đã chi của người dùng.", walletGrid)));
     }
 
     private void refreshResultGrid() {
@@ -318,8 +321,13 @@ public class AdminController {
         HBox balanceRow = new HBox(10,
                 cardMetric("Khả dụng", ModernUI.money(wallet.getBalance())),
                 cardMetric("Tạm giữ", ModernUI.money(wallet.getFrozenBalance())));
+        if (balanceRow.getChildren().size() > 1) {
+            balanceRow.getChildren().remove(1);
+        }
         HBox.setHgrow(balanceRow.getChildren().get(0), Priority.ALWAYS);
-        HBox.setHgrow(balanceRow.getChildren().get(1), Priority.ALWAYS);
+        if (balanceRow.getChildren().size() > 1) {
+            HBox.setHgrow(balanceRow.getChildren().get(1), Priority.ALWAYS);
+        }
 
         HBox totalRow = new HBox(10,
                 cardMetric("Đã nạp", ModernUI.money(wallet.getTotalDeposit())),
@@ -668,9 +676,9 @@ public class AdminController {
     }
 
     public void onNewProductAdded(String name, String price, String time, String image, boolean approved,
-                                  long bidStep, String seller, String status) {
+                                  long bidStep, String seller, String status, long buyNowPrice) {
         Platform.runLater(() -> {
-            store.upsertSocketAuction(name, parseLong(price), parseInt(time), image, approved, bidStep, seller, status);
+            store.upsertSocketAuction(name, parseLong(price), parseInt(time), image, approved, bidStep, seller, status, buyNowPrice);
             notificationService.notifyAdmins("Sản phẩm mới từ server", name + " của " + seller,
                     DomainEnums.NotificationType.PRODUCT);
             refreshVisible();

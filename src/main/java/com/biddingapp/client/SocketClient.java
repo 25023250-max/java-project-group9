@@ -160,7 +160,8 @@ public class SocketClient {
                     parseBoolean(value(parts, 5, "FALSE")),
                     parseLong(value(parts, 8, "1"), 1),
                     value(parts, 9, "Nguoi ban"),
-                    value(parts, 10, "Cho duyet")
+                    value(parts, 10, "Cho duyet"),
+                    parseLong(value(parts, 11, "0"), 0)
             );
             case CMD_PRICE_UPDATE -> controller.onNewBidReceived(
                     value(parts, 3, "--"),
@@ -213,7 +214,8 @@ public class SocketClient {
                     value(parts, 7, "--:--"),
                     parseLong(value(parts, 8, "1"), 1),
                     value(parts, 9, "--"),
-                    value(parts, 10, "Cho duyet")
+                    value(parts, 10, "Cho duyet"),
+                    parseLong(value(parts, 11, "0"), 0)
             );
             case CMD_AUCTION_FINISH -> controller.onAuctionFinished(
                     value(parts, 1, "--"),
@@ -270,7 +272,8 @@ public class SocketClient {
                     value(parts, 7, "--:--"),
                     parseLong(value(parts, 8, "1"), 1),
                     value(parts, 9, "--"),
-                    value(parts, 10, "Cho duyet")
+                    value(parts, 10, "Cho duyet"),
+                    parseLong(value(parts, 11, "0"), 0)
             );
             case CMD_APPROVED -> controller.onProductApproved(value(parts, 1, ""));
             case CMD_TIME -> controller.onTimeUpdate(

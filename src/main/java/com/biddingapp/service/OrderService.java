@@ -79,6 +79,23 @@ public class OrderService {
         notificationService.notifyAdmins("Co tranh chap moi", reason, DomainEnums.NotificationType.REPORT);
     }
 
+    public synchronized void cancelByBuyer(String orderId) {
+        Order order = order(orderId);
+        if (order.getOrderStatus() == DomainEnums.OrderStatus.COMPLETED) {
+            throw new IllegalArgumentException("Don hang da hoan tat, khong the huy.");
+        }
+        if (order.getPaymentStatus() == DomainEnums.PaymentStatus.PAID) {
+            walletService.refund(order.getBuyerId(), order.getFinalPrice(), "Hoan tien do huy don " + order.getId());
+            order.setPaymentStatus(DomainEnums.PaymentStatus.REFUNDED);
+        }
+        order.setOrderStatus(DomainEnums.OrderStatus.CANCELLED);
+        persistOrder(order);
+        notificationService.notifyUser(order.getSellerId(), "Nguoi mua da huy don",
+                "Buyer khong tiep tuc mua don " + order.getId(), DomainEnums.NotificationType.SYSTEM);
+        notificationService.notifyUser(order.getBuyerId(), "Da huy don hang",
+                "Don " + order.getId() + " da duoc huy.", DomainEnums.NotificationType.SYSTEM);
+    }
+
     private Order order(String orderId) {
         return store.orders().stream()
                 .filter(order -> order.getId().equals(orderId))

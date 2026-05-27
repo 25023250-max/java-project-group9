@@ -7,6 +7,7 @@ import com.biddingapp.model.Auction;
 import com.biddingapp.model.Bid;
 import com.biddingapp.model.Category;
 import com.biddingapp.model.DomainEnums;
+import com.biddingapp.model.Notification;
 import com.biddingapp.model.Order;
 import com.biddingapp.model.User;
 import com.biddingapp.service.AuctionService;
@@ -108,7 +109,7 @@ public class SellerController {
         btnPostProduct.setOnAction(event -> showPostProduct());
         btnMyProducts.setOnAction(event -> showMyProducts());
         btnWinner.setOnAction(event -> showWinnerManagement());
-        btnNotifications.setOnAction(event -> showNotifications());
+        btnNotifications.setOnAction(event -> showNotificationsModern());
 
         if (Launcher.socketClient != null) {
             Launcher.socketClient.setController(this);
@@ -334,6 +335,51 @@ public class SellerController {
                 .toList());
         root.setCenter(wrap(ModernUI.page("Thông báo", "Theo dõi bid, duyệt sản phẩm và giao dịch.",
                 ModernUI.section("Hộp thư người bán", notifications))));
+    }
+
+    private void showNotificationsModern() {
+        ModernUI.setActive(btnNotifications, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
+        List<Notification> notifications = notificationService.forUser(ModernUI.SELLER_ID);
+        VBox cards = new VBox(10);
+        if (notifications.isEmpty()) {
+            cards.getChildren().add(notificationCard("SYSTEM", "Chua co thong bao",
+                    "Cac cap nhat ve san pham va don hang se xuat hien tai day.", "Cap nhat he thong"));
+        } else {
+            notifications.forEach(notification -> cards.getChildren().add(notificationCard(notification)));
+        }
+        HBox summary = new HBox(14,
+                ModernUI.statCard("S", "Thanh cong", String.valueOf(countNotifications(notifications, DomainEnums.NotificationType.AUCTION)), "Phien / don hang", "tone-green"),
+                ModernUI.statCard("W", "Canh bao", String.valueOf(countNotifications(notifications, DomainEnums.NotificationType.REPORT)), "Khieu nai / su co", "tone-amber"),
+                ModernUI.statCard("U", "He thong", String.valueOf(countNotifications(notifications, DomainEnums.NotificationType.SYSTEM)), "Admin / san pham", "tone-blue"));
+        root.setCenter(wrap(ModernUI.page("Thong bao", "Phan loai theo thanh cong, canh bao va cap nhat he thong.",
+                new VBox(14, summary, ModernUI.section("Hop thu realtime", cards)))));
+    }
+
+    private long countNotifications(List<Notification> notifications, DomainEnums.NotificationType type) {
+        return notifications.stream().filter(notification -> notification.getType() == type).count();
+    }
+
+    private VBox notificationCard(Notification notification) {
+        String category = switch (notification.getType()) {
+            case REPORT, BID -> "Canh bao";
+            case AUCTION, PAYMENT, SHIPPING -> "Thanh cong";
+            default -> "Cap nhat he thong";
+        };
+        return notificationCard(notification.getType().name(), notification.getTitle(), notification.getContent(), category);
+    }
+
+    private VBox notificationCard(String icon, String title, String content, String category) {
+        VBox card = new VBox(6);
+        card.getStyleClass().add("auction-card");
+        Label header = new Label(icon + "  " + category);
+        header.getStyleClass().add("muted");
+        Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("auction-card-title");
+        titleLabel.setWrapText(true);
+        Label contentLabel = new Label(content);
+        contentLabel.setWrapText(true);
+        card.getChildren().addAll(header, titleLabel, contentLabel);
+        return card;
     }
 
     private void updateOrderDetail(Order order) {
@@ -868,10 +914,11 @@ public class SellerController {
     }
 
     public void onProductAdded(String name, String price, String time, String imagePath, boolean approved,
-                               String startTime, String endTime, long bidStep, String seller, String status) {
+                               String startTime, String endTime, long bidStep, String seller, String status,
+                               long buyNowPrice) {
         Platform.runLater(() -> {
             store.upsertSocketAuction(name, parseMoneySafe(price), (int) parseMoneySafe(time), imagePath,
-                    approved, bidStep, seller, status);
+                    approved, bidStep, seller, status, buyNowPrice);
             refreshVisibleTables();
         });
     }

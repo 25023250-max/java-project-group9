@@ -163,7 +163,8 @@ public final class DemoDataStore {
     }
 
     public synchronized Auction upsertSocketAuction(String name, long price, int remainingSeconds, String image,
-                                                    boolean approved, long minStep, String sellerName, String statusText) {
+                                                    boolean approved, long minStep, String sellerName, String statusText,
+                                                    long buyNowPrice) {
         String cleanName = name == null ? "San pham" : name.trim();
         User seller = findOrCreateUserByName(sellerName, DomainEnums.Role.SELLER);
         Optional<com.biddingapp.model.Product> existingProduct = products.stream()
@@ -178,6 +179,7 @@ public final class DemoDataStore {
             product = existingProduct.get();
             product.setName(cleanName);
             product.setImage(image);
+            product.setBuyNowPrice(buyNowPrice > 0 ? buyNowPrice : null);
             product.setStatus(productStatus);
         } else {
             product = new com.biddingapp.model.Product(nextId("p"), seller.getId(), defaultCategoryId(), cleanName,
@@ -186,6 +188,7 @@ public final class DemoDataStore {
                     "Chưa cập nhật", "Chưa cập nhật", now);
             products.add(0, product);
         }
+        product.setBuyNowPrice(buyNowPrice > 0 ? buyNowPrice : null);
 
         Auction auction = auctionByProductId(product.getId()).orElse(null);
         LocalDateTime endTime = remainingSeconds > 0 ? now.plusSeconds(remainingSeconds) : now;

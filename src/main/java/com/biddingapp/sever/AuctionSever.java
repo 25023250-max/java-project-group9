@@ -128,7 +128,7 @@ class AuctionServer {
             return "ADD;" + name + ";" + price + ";" + remainingSeconds + ";" + imagePath
                     + ";" + (isApproved ? "TRUE" : "FALSE")
                     + ";" + startTime + ";" + endTime
-                    + ";" + bidStep + ";" + seller + ";" + status;
+                    + ";" + bidStep + ";" + seller + ";" + status + ";" + buyNowPrice;
         }
     }
 
