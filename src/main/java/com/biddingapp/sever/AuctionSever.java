@@ -32,6 +32,8 @@ import java.util.concurrent.TimeUnit;
 
 class AuctionServer {
     private static final int PORT = NetworkConfig.serverPort();
+    private static final int ANTI_SNIPING_THRESHOLD_SECONDS = 10;
+    private static final int ANTI_SNIPING_EXTENSION_SECONDS = 60;
 
     private static final Set<PrintWriter> clientWriters = Collections.synchronizedSet(new HashSet<>());
     private static final List<ServerProduct> inventory = Collections.synchronizedList(new ArrayList<>());
@@ -39,6 +41,7 @@ class AuctionServer {
     private static final Map<String, String> lastBidders = Collections.synchronizedMap(new HashMap<>());
     private static final Map<String, Long> userBalances = Collections.synchronizedMap(new HashMap<>());
     private static final Map<String, Integer> bidCounts = Collections.synchronizedMap(new HashMap<>());
+    private static final Map<String, Map<String, Long>> autoBidLimits = Collections.synchronizedMap(new HashMap<>());
 
     public static void main(String[] args) {
         System.out.println("=== AUCTION SERVER RUNNING ON PORT " + PORT + " ===");
@@ -147,6 +150,22 @@ class AuctionServer {
         }
     }
 
+    private static class BidResult {
+        boolean success;
+        boolean ended;
+        String error;
+    }
+
+    private static class AutoBidCandidate {
+        String bidder;
+        long maxAmount;
+
+        AutoBidCandidate(String bidder, long maxAmount) {
+            this.bidder = bidder;
+            this.maxAmount = maxAmount;
+        }
+    }
+
     private static class ClientHandler extends Thread {
         private final Socket socket;
         private PrintWriter out;
@@ -212,6 +231,7 @@ class AuctionServer {
                 case "REGISTER" -> handleRegister(parts);
                 case "POST_PRODUCT" -> handlePostProduct(parts, time);
                 case "BID_REQUEST" -> handleBidRequest(parts, time);
+                case "AUTO_BID" -> handleAutoBid(parts);
                 case "APPROVE" -> handleApprove(parts);
                 case "RELOAD" -> sendAllProductsToThisClient();
                 case "REJECT" -> handleReject(parts);
@@ -306,20 +326,41 @@ class AuctionServer {
             broadcast("HIS;NEW;" + clientName + " dang hang: " + product.name + ";" + time);
         }
 
+        private void handleAutoBid(String[] parts) {
+            String productName = value(parts, 1, "");
+            long maxAmount = parseLong(value(parts, 2, "0"), 0);
+            ServerProduct target = findActiveProduct(productName);
+            if (target == null) {
+                out.println("ERROR;San pham khong ton tai hoac chua duoc duyet");
+                return;
+            }
+
+            long currentPrice = parseLong(target.price, 0);
+            long minimum = currentPrice + target.bidStep;
+            if (maxAmount < minimum) {
+                out.println("ERROR;Auto-bid toi da phai >= " + minimum);
+                return;
+            }
+            if (maxAmount > userBalances.getOrDefault(clientName, 0L)) {
+                out.println("ERROR;So du khong du cho muc auto-bid nay");
+                return;
+            }
+
+            synchronized (autoBidLimits) {
+                autoBidLimits.computeIfAbsent(target.name.toLowerCase(Locale.ROOT), ignored -> new HashMap<>())
+                        .put(clientName, maxAmount);
+            }
+            out.println("AUTO_BID_OK;" + target.name + ";" + maxAmount);
+            broadcast("HIS;AUTO;" + clientName + " bat auto-bid toi da " + maxAmount + " cho " + target.name
+                    + ";" + new SimpleDateFormat("HH:mm").format(new Date()));
+        }
+
         private void handleBidRequest(String[] parts, String time) {
             String productName = value(parts, 1, "");
             long bidAmount = parseLong(value(parts, 2, "0"), 0);
             long userBalance = userBalances.getOrDefault(clientName, 0L);
 
-            ServerProduct target = null;
-            synchronized (inventory) {
-                for (ServerProduct product : inventory) {
-                    if (product.name.equalsIgnoreCase(productName.trim()) && product.isApproved && product.remainingSeconds > 0) {
-                        target = product;
-                        break;
-                    }
-                }
-            }
+            ServerProduct target = findActiveProduct(productName);
 
             if (target == null) {
                 out.println("ERROR;San pham khong ton tai hoac da ket thuc");
@@ -336,19 +377,119 @@ class AuctionServer {
                 return;
             }
 
-            target.price = String.valueOf(bidAmount);
-            lastBidders.put(productName, clientName);
-            int count = bidCounts.getOrDefault(productName, 0) + 1;
-            bidCounts.put(productName, count);
-            bidHistory.add(new ServerBid(productName, bidAmount, clientName, time));
+            BidResult result = placeServerBid(target, clientName, bidAmount, time, false);
+            if (!result.success) {
+                out.println("ERROR;" + result.error);
+                return;
+            }
+            if (!result.ended) {
+                runAutoBids(target);
+            }
+        }
 
-            broadcast("PRICE_UPDATE;" + productName + ";" + bidAmount + ";" + clientName + ";" + count);
-            broadcast("HIS;BID;" + clientName + " tra " + bidAmount + " cho " + productName + ";" + time);
+        private ServerProduct findActiveProduct(String productName) {
+            synchronized (inventory) {
+                for (ServerProduct product : inventory) {
+                    if (product.name.equalsIgnoreCase(productName.trim()) && product.isApproved && product.remainingSeconds > 0) {
+                        return product;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private BidResult placeServerBid(ServerProduct target, String bidder, long bidAmount, String time, boolean automatic) {
+            BidResult result = new BidResult();
+            long currentPrice = parseLong(target.price, 0);
+            if (bidAmount < currentPrice + target.bidStep) {
+                result.error = "Gia phai >= " + (currentPrice + target.bidStep);
+                return result;
+            }
+            if (bidAmount > userBalances.getOrDefault(bidder, 0L)) {
+                result.error = "So du khong du";
+                return result;
+            }
+
+            target.price = String.valueOf(bidAmount);
+            lastBidders.put(target.name, bidder);
+            int count = bidCounts.getOrDefault(target.name, 0) + 1;
+            bidCounts.put(target.name, count);
+            bidHistory.add(new ServerBid(target.name, bidAmount, bidder, time));
+
+            boolean extendedByAntiSniping = maybeExtendAuction(target, bidAmount);
+            broadcast("PRICE_UPDATE;" + target.name + ";" + bidAmount + ";" + bidder + ";" + count);
+            broadcast("HIS;" + (automatic ? "AUTO" : "BID") + ";" + bidder
+                    + (automatic ? " auto-bid " : " tra ") + bidAmount + " cho " + target.name + ";" + time);
+            if (extendedByAntiSniping) {
+                broadcast("TIME;" + target.name + ";" + target.remainingSeconds);
+            }
             if (target.buyNowPrice > 0 && bidAmount >= target.buyNowPrice) {
                 target.remainingSeconds = 0;
                 target.status = "ENDED";
                 broadcast("TIME;" + target.name + ";0");
                 handleEndAuction(target);
+                result.ended = true;
+            }
+
+            result.success = true;
+            return result;
+        }
+
+        private boolean maybeExtendAuction(ServerProduct target, long bidAmount) {
+            if ((target.buyNowPrice <= 0 || bidAmount < target.buyNowPrice)
+                    && target.remainingSeconds > 0
+                    && target.remainingSeconds <= ANTI_SNIPING_THRESHOLD_SECONDS) {
+                target.remainingSeconds += ANTI_SNIPING_EXTENSION_SECONDS;
+                Calendar calendar = Calendar.getInstance();
+                calendar.add(Calendar.SECOND, target.remainingSeconds);
+                target.endTime = new SimpleDateFormat("HH:mm").format(calendar.getTime());
+                System.out.println("[ANTI-SNIPING] Extended " + target.name + " by "
+                        + ANTI_SNIPING_EXTENSION_SECONDS + "s, remaining=" + target.remainingSeconds);
+                return true;
+            }
+            return false;
+        }
+
+        private void runAutoBids(ServerProduct target) {
+            int guard = 0;
+            while (guard++ < 50 && target.remainingSeconds > 0) {
+                String currentLeader = lastBidders.getOrDefault(target.name, "");
+                long currentPrice = parseLong(target.price, 0);
+                long nextAmount = currentPrice + target.bidStep;
+                AutoBidCandidate candidate = bestAutoBidCandidate(target.name, currentLeader, nextAmount);
+                if (candidate == null) {
+                    return;
+                }
+
+                BidResult result = placeServerBid(target, candidate.bidder, nextAmount,
+                        new SimpleDateFormat("HH:mm").format(new Date()), true);
+                if (!result.success || result.ended) {
+                    return;
+                }
+            }
+        }
+
+        private AutoBidCandidate bestAutoBidCandidate(String productName, String currentLeader, long nextAmount) {
+            Map<String, Long> limits;
+            synchronized (autoBidLimits) {
+                limits = autoBidLimits.get(productName.toLowerCase(Locale.ROOT));
+                if (limits == null || limits.isEmpty()) {
+                    return null;
+                }
+                String bidder = null;
+                long max = -1;
+                for (Map.Entry<String, Long> entry : limits.entrySet()) {
+                    String candidate = entry.getKey();
+                    long limit = entry.getValue();
+                    if (candidate.equalsIgnoreCase(currentLeader)) {
+                        continue;
+                    }
+                    if (limit >= nextAmount && userBalances.getOrDefault(candidate, 0L) >= nextAmount && limit > max) {
+                        bidder = candidate;
+                        max = limit;
+                    }
+                }
+                return bidder == null ? null : new AutoBidCandidate(bidder, max);
             }
         }
 

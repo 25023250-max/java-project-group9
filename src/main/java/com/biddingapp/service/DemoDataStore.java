@@ -321,13 +321,31 @@ public final class DemoDataStore {
                 .filter(product -> product.getName().equalsIgnoreCase(productName))
                 .findFirst()
                 .flatMap(product -> auctionByProductId(product.getId()))
-                .flatMap(auction -> orderByAuctionId(auction.getId()))
-                .ifPresent(order -> {
+                .ifPresent(auction -> orderByAuctionId(auction.getId()).ifPresent(order -> {
                     order.setPaymentStatus(paymentStatus);
                     order.setShippingStatus(shippingStatus);
                     order.setOrderStatus(orderStatus);
+
+                    productById(auction.getProductId()).ifPresent(product -> {
+                        if (orderStatus == DomainEnums.OrderStatus.COMPLETED) {
+                            auction.setStatus(DomainEnums.AuctionStatus.COMPLETED);
+                            product.setStatus(DomainEnums.ProductStatus.SOLD);
+                        } else if (orderStatus == DomainEnums.OrderStatus.CANCELLED) {
+                            auction.setStatus(DomainEnums.AuctionStatus.CANCELLED);
+                            product.setStatus(DomainEnums.ProductStatus.CANCELLED);
+                        } else if (orderStatus == DomainEnums.OrderStatus.DISPUTED) {
+                            auction.setStatus(DomainEnums.AuctionStatus.DISPUTED);
+                            product.setStatus(DomainEnums.ProductStatus.DISPUTED);
+                        } else if (paymentStatus == DomainEnums.PaymentStatus.PAID) {
+                            auction.setStatus(DomainEnums.AuctionStatus.AWAITING_PAYMENT);
+                            product.setStatus(DomainEnums.ProductStatus.ENDED);
+                        }
+                        persistProduct(product);
+                    });
+
+                    persistAuction(auction);
                     persistOrder(order);
-                });
+                }));
     }
 
     public synchronized Optional<Bid> recordSocketBid(String productName, long amount, String bidderName, String bidderIdOverride) {

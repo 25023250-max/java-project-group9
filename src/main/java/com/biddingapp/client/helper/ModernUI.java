@@ -23,11 +23,13 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -303,6 +305,12 @@ public final class ModernUI {
             return imageView;
         }
         try {
+            Image embeddedImage = embeddedImage(source, width, height);
+            if (embeddedImage != null) {
+                imageView.setImage(embeddedImage);
+                return imageView;
+            }
+
             File file = new File(source);
             if (file.exists()) {
                 imageView.setImage(new Image(file.toURI().toString(), width, height, true, true));
@@ -313,9 +321,30 @@ public final class ModernUI {
         return imageView;
     }
 
+    private static Image embeddedImage(String source, double width, double height) {
+        if (!source.startsWith("image-data:")) {
+            return null;
+        }
+
+        int mimeEnd = source.indexOf(':', "image-data:".length());
+        if (mimeEnd < 0 || mimeEnd + 1 >= source.length()) {
+            return null;
+        }
+
+        try {
+            byte[] bytes = Base64.getDecoder().decode(source.substring(mimeEnd + 1));
+            return new Image(new ByteArrayInputStream(bytes), width, height, true, true);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     private static String shortImageLabel(String source) {
         if (source == null || source.isBlank()) {
             return "Chưa có ảnh";
+        }
+        if (source.startsWith("image-data:")) {
+            return "Anh san pham";
         }
         String name = new File(source).getName();
         if (name.length() <= 22) {

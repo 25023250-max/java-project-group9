@@ -47,9 +47,12 @@ import javafx.stage.FileChooser;
 import javafx.util.Duration;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -492,7 +495,12 @@ public class SellerController {
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Image", "*.png", "*.jpg", "*.jpeg", "*.gif"));
         File file = chooser.showOpenDialog(root.getScene().getWindow());
         if (file != null) {
-            selectedImageToken = file.getAbsolutePath();
+            try {
+                selectedImageToken = imageToken(file);
+            } catch (IOException e) {
+                showError("Khong doc duoc anh san pham: " + e.getMessage());
+                return;
+            }
             imagePreviewLabel.setText(file.getName());
             try {
                 imagePreview.setImage(new Image(file.toURI().toString()));
@@ -500,6 +508,26 @@ public class SellerController {
                 imagePreview.setImage(null);
             }
         }
+    }
+
+    private String imageToken(File file) throws IOException {
+        String mimeType = Files.probeContentType(file.toPath());
+        if (mimeType == null || !mimeType.startsWith("image/")) {
+            mimeType = mimeTypeFromName(file.getName());
+        }
+        String encoded = Base64.getEncoder().encodeToString(Files.readAllBytes(file.toPath()));
+        return "image-data:" + mimeType + ":" + encoded;
+    }
+
+    private String mimeTypeFromName(String fileName) {
+        String lower = fileName == null ? "" : fileName.toLowerCase();
+        if (lower.endsWith(".png")) {
+            return "image/png";
+        }
+        if (lower.endsWith(".gif")) {
+            return "image/gif";
+        }
+        return "image/jpeg";
     }
 
     private void addField(GridPane form, int row, String label, Node input) {

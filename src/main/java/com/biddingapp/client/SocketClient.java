@@ -28,6 +28,7 @@ public class SocketClient {
     private static final String CMD_ADD = "ADD";
     private static final String CMD_APPROVED = "APPROVED";
     private static final String CMD_AUCTION_FINISH = "AUCTION_FINISH";
+    private static final String CMD_AUTO_BID_OK = "AUTO_BID_OK";
     private static final String CMD_BALANCE_UPDATE = "BALANCE_UPDATE";
     private static final String CMD_BID_SYNC = "BID_SYNC";
     private static final String CMD_ERROR = "ERROR";
@@ -309,6 +310,10 @@ public class SocketClient {
                     value(parts, 2, "HELD"),
                     value(parts, 3, "WAITING"),
                     value(parts, 4, "AWAITING_PAYMENT")
+            );
+            case CMD_AUTO_BID_OK -> controller.onAutoBidEnabled(
+                    value(parts, 1, "--"),
+                    parseLong(value(parts, 2, "0"), 0)
             );
             case CMD_ERROR -> controller.onError(value(parts, 1, "Co loi tu may chu."));
             default -> logIgnored(command);

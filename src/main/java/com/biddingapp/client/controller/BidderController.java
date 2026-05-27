@@ -77,6 +77,7 @@ public class BidderController {
     private String selectedAuctionId;
     private String selectedOrderId;
     private TextField txtBidAmount;
+    private TextField txtAutoBidAmount;
     private TextField txtSearch;
     private ComboBox<String> cbCategoryFilter;
     private ComboBox<String> cbStatusFilter;
@@ -221,7 +222,8 @@ public class BidderController {
             refreshBidHistory();
         });
         refreshBidHistory();
-        VBox content = new VBox(12, new HBox(10, reload), bidHistoryTable);
+        VBox content = new VBox(14, bidHistoryStats(), new HBox(10, reload),
+                ModernUI.section("Dong lenh dau gia", bidHistoryTable));
         root.setCenter(wrap(ModernUI.page("Lịch sử bid", "Theo dõi các sản phẩm đã tham gia và trạng thái dẫn đầu.", content)));
     }
 
@@ -328,6 +330,15 @@ public class BidderController {
         Button bid = ModernUI.primaryButton("Gửi giá bid");
         bid.setDisable(auction.getStatus() != DomainEnums.AuctionStatus.ACTIVE);
         bid.setOnAction(event -> placeBid(auction));
+        txtAutoBidAmount = new TextField();
+        txtAutoBidAmount.setPromptText("Gia toi da auto-bid");
+        Button autoBid = ModernUI.secondaryButton("Bat auto-bid");
+        autoBid.setDisable(auction.getStatus() != DomainEnums.AuctionStatus.ACTIVE);
+        autoBid.setOnAction(event -> enableAutoBid(auction));
+        HBox bidActions = new HBox(10, txtBidAmount, bid);
+        HBox.setHgrow(txtBidAmount, Priority.ALWAYS);
+        HBox autoBidActions = new HBox(10, txtAutoBidAmount, autoBid);
+        HBox.setHgrow(txtAutoBidAmount, Priority.ALWAYS);
         Button follow = ModernUI.secondaryButton("Theo dõi sản phẩm");
         follow.setOnAction(event -> showInfo("Theo dõi", "Đã thêm " + product.getName() + " vào danh sách theo dõi."));
 
@@ -343,6 +354,7 @@ public class BidderController {
                 new Label("Còn lại: " + ModernUI.auctionTimeLeft(auction)),
                 new Label("Tổng bid: " + store.bidCount(auction.getId())),
                 new Label("Lịch sử bid gần nhất"), bidHistory, txtBidAmount, bid, follow);
+        detailPanel.getChildren().addAll(new Label("Auto-bid"), autoBidActions);
     }
 
     private void updateWinDetail(Order order) {
@@ -406,6 +418,22 @@ public class BidderController {
             refreshMarket();
             updateAuctionDetail(auction);
             showInfo("Thành công", "Bạn đang dẫn đầu phiên " + productName(auction));
+        } catch (Exception ex) {
+            showError(ex.getMessage());
+        }
+    }
+
+    private void enableAutoBid(Auction auction) {
+        try {
+            long maxAmount = Long.parseLong(txtAutoBidAmount.getText().replaceAll("[^0-9]", ""));
+            long minimum = auction.getCurrentPrice() + auction.getMinStep();
+            if (maxAmount < minimum) {
+                throw new IllegalArgumentException("Auto-bid toi da phai tu " + ModernUI.money(minimum) + " tro len.");
+            }
+            if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+                throw new IllegalStateException("Chua ket noi server dau gia.");
+            }
+            Launcher.socketClient.send("AUTO_BID;" + productName(auction) + ";" + maxAmount);
         } catch (Exception ex) {
             showError(ex.getMessage());
         }
@@ -560,11 +588,36 @@ public class BidderController {
         };
     }
 
-    private void refreshBidHistory() {
-        bidHistoryTable.setItems(FXCollections.observableArrayList(store.bids().stream()
+    private HBox bidHistoryStats() {
+        List<Bid> items = bidHistoryItems();
+        long total = items.size();
+        long leading = items.stream()
+                .filter(bid -> ModernUI.BIDDER_ID.equals(auction(bid.getAuctionId()).getLeadingBidderId()))
+                .count();
+        long finished = items.stream()
+                .filter(bid -> auction(bid.getAuctionId()).getStatus() == DomainEnums.AuctionStatus.ENDED
+                        || auction(bid.getAuctionId()).getStatus() == DomainEnums.AuctionStatus.AWAITING_PAYMENT
+                        || auction(bid.getAuctionId()).getStatus() == DomainEnums.AuctionStatus.COMPLETED)
+                .count();
+        long maxBid = items.stream().mapToLong(Bid::getAmount).max().orElse(0);
+        HBox stats = new HBox(14,
+                ModernUI.statCard("B", "Tong lenh bid", String.valueOf(total), "Tat ca lan da dat gia", "tone-blue"),
+                ModernUI.statCard("L", "Dang dan dau", String.valueOf(leading), "Phien con loi the", "tone-green"),
+                ModernUI.statCard("F", "Da ket thuc", String.valueOf(finished), "Phien da co ket qua", "tone-purple"),
+                ModernUI.statCard("M", "Gia cao nhat", ModernUI.money(maxBid), "Muc bid lon nhat", "tone-amber"));
+        stats.setAlignment(Pos.CENTER_LEFT);
+        return stats;
+    }
+
+    private List<Bid> bidHistoryItems() {
+        return store.bids().stream()
                 .filter(b -> b.getBidderId().equals(ModernUI.BIDDER_ID))
                 .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
-                .toList()));
+                .toList();
+    }
+
+    private void refreshBidHistory() {
+        bidHistoryTable.setItems(FXCollections.observableArrayList(bidHistoryItems()));
     }
 
     private void requestServerReload() {
@@ -966,6 +1019,11 @@ public class BidderController {
                     parseEnum(DomainEnums.OrderStatus.class, orderStatus, DomainEnums.OrderStatus.AWAITING_PAYMENT));
             refreshVisible();
         });
+    }
+
+    public void onAutoBidEnabled(String productName, long maxAmount) {
+        Platform.runLater(() -> showInfo("Auto-bid", "Da bat auto-bid cho " + productName
+                + " toi da " + ModernUI.money(maxAmount)));
     }
 
     public void onError(String errorMsg) {
