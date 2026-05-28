@@ -15,6 +15,7 @@ import com.biddingapp.model.User;
 import com.biddingapp.model.Wallet;
 import com.biddingapp.service.AuctionService;
 import com.biddingapp.service.DemoDataStore;
+import com.biddingapp.service.DomainMapper;
 import com.biddingapp.service.NotificationService;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -426,7 +427,9 @@ public class AdminController {
         auctionDetail.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new javafx.scene.control.Label("Sản phẩm: " + product.getName()),
                 new javafx.scene.control.Label("Mô tả: " + product.getDescription()),
-                new javafx.scene.control.Label("Seller: " + (seller == null ? "--" : seller.getFullName())),
+                new javafx.scene.control.Label("Loại domain: " + domainItemCategory(product, auction)),
+                new javafx.scene.control.Label("Seller: " + (seller == null ? "--" : seller.getFullName())
+                        + " (" + domainUserRole(seller) + ")"),
                 new javafx.scene.control.Label("Email: " + (seller == null ? "--" : seller.getEmail())),
                 new javafx.scene.control.Label("Giá hiện tại: " + ModernUI.money(auction.getCurrentPrice())),
                 new javafx.scene.control.Label("Người dẫn đầu: " + leaderName(auction)),
@@ -623,6 +626,18 @@ public class AdminController {
         return store.categoryById(product.getCategoryId()).map(Category::getName).orElse("--");
     }
 
+    private String domainItemCategory(com.biddingapp.model.Product product, Auction auction) {
+        return DomainMapper.domainItemCategory(product, auction, categoryName(product));
+    }
+
+    private String domainUserRole(User user) {
+        if (user == null) {
+            return "--";
+        }
+        return DomainMapper.domainRoleText(user,
+                store.walletByUserId(user.getId()).map(Wallet::getBalance).orElse(0L));
+    }
+
     private String leaderName(Auction auction) {
         return auction.getLeadingBidderId() == null ? "--" : userName(auction.getLeadingBidderId());
     }
@@ -724,6 +739,14 @@ public class AdminController {
 
     public void onAuctionFinished(String prodName, String winner, String phone, String address, long amount, String img) {
         Platform.runLater(() -> {
+            if (hasNoWinner(winner)) {
+                store.recordAuctionNoSale(prodName);
+                notificationService.notifyAdmins("Phien ket thuc khong co bid",
+                        prodName + " da ket thuc, khong co ai tra gia. San pham khong ban duoc.",
+                        DomainEnums.NotificationType.AUCTION);
+                refreshVisible();
+                return;
+            }
             store.recordAuctionFinished(prodName, winner, phone, address, amount);
             notificationService.notifyAdmins("Phiên đã kết thúc",
                     prodName + " có người thắng " + winner + " với giá " + ModernUI.money(amount),
@@ -744,6 +767,12 @@ public class AdminController {
 
     public void onServerError(String message) {
         Platform.runLater(() -> showError(message));
+    }
+
+    private boolean hasNoWinner(String winner) {
+        return winner == null || winner.isBlank()
+                || winner.equalsIgnoreCase("Khong co ai")
+                || winner.equalsIgnoreCase("Không có ai");
     }
 
     private long parseLong(String value) {

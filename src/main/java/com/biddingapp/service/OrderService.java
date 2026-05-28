@@ -33,8 +33,10 @@ public class OrderService {
         persistOrder(order);
         notificationService.notifyUser(product.getSellerId(), "Phien da co nguoi thang",
                 product.getName() + " da ket thuc voi gia " + auction.getCurrentPrice(), DomainEnums.NotificationType.AUCTION);
-        notificationService.notifyUser(auction.getWinnerId(), "Ban da thang dau gia",
-                "Hay thanh toan don hang " + product.getName(), DomainEnums.NotificationType.PAYMENT);
+        notificationService.notifyUser(auction.getWinnerId(), "Thang dau gia - " + product.getName(),
+                "Ban da chien thang cuoc dau gia (san pham " + product.getName()
+                        + "). Hay vao San pham cua ban de thanh toan.",
+                DomainEnums.NotificationType.PAYMENT);
         return order;
     }
 

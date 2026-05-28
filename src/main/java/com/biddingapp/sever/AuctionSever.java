@@ -81,13 +81,6 @@ class AuctionServer {
         String winner = lastBidders.getOrDefault(product.name, "Khong co ai");
         String time = new SimpleDateFormat("HH:mm").format(new Date());
 
-        if (!winner.equals("Khong co ai")) {
-            long winPrice = Long.parseLong(product.price);
-            long currentBalance = userBalances.getOrDefault(winner, 0L);
-            userBalances.put(winner, currentBalance - winPrice);
-            broadcast("BALANCE_UPDATE;" + winner + ";" + (currentBalance - winPrice));
-        }
-
         broadcast("HIS;WIN;Chuc mung " + winner + " thang '" + product.name + "';" + time);
         broadcast("VICTORY;" + product.name + ";" + product.price + ";" + product.imagePath + ";" + winner);
         broadcast("AUCTION_FINISH;" + product.name + ";" + winner + ";0912345678;Ha Noi;" + product.price + ";" + product.imagePath);
@@ -353,6 +346,7 @@ class AuctionServer {
             out.println("AUTO_BID_OK;" + target.name + ";" + maxAmount);
             broadcast("HIS;AUTO;" + clientName + " bat auto-bid toi da " + maxAmount + " cho " + target.name
                     + ";" + new SimpleDateFormat("HH:mm").format(new Date()));
+            runAutoBids(target);
         }
 
         private void handleBidRequest(String[] parts, String time) {

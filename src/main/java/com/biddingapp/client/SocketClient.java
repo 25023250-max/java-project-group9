@@ -4,6 +4,7 @@ import com.biddingapp.client.controller.AdminController;
 import com.biddingapp.client.controller.BidderController;
 import com.biddingapp.client.controller.HelloController;
 import com.biddingapp.client.controller.SellerController;
+import com.biddingapp.client.view.Launcher;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -292,9 +293,11 @@ public class SocketClient {
                     value(parts, 3, "--"),
                     0
             );
-            case CMD_BALANCE_UPDATE -> controller.updateBalanceFromServer(
-                    parseLong(value(parts, parts.length >= 3 ? 2 : 1, "0"), 0)
-            );
+            case CMD_BALANCE_UPDATE -> {
+                if (isCurrentUserBalanceUpdate(parts)) {
+                    controller.updateBalanceFromServer(parseLong(value(parts, parts.length >= 3 ? 2 : 1, "0"), 0));
+                }
+            }
             case CMD_AUCTION_FINISH -> controller.onAuctionFinished(
                     value(parts, 1, "--"),
                     value(parts, 2, "--"),
@@ -328,6 +331,15 @@ public class SocketClient {
             return fallback;
         }
         return parts[index].trim();
+    }
+
+    private boolean isCurrentUserBalanceUpdate(String[] parts) {
+        if (parts.length < 3) {
+            return true;
+        }
+        String targetUser = value(parts, 1, "");
+        String currentUser = Launcher.currentUsername == null ? "" : Launcher.currentUsername.trim();
+        return currentUser.isBlank() || targetUser.equalsIgnoreCase(currentUser);
     }
 
     private boolean parseBoolean(String value) {

@@ -13,7 +13,7 @@ public final class DomainEnums {
     }
 
     public enum ProductStatus {
-        DRAFT, PENDING_APPROVAL, APPROVED, ACTIVE, ENDED, SOLD, CANCELLED, REJECTED, DISPUTED
+        DRAFT, PENDING_APPROVAL, APPROVED, ACTIVE, ENDED, SOLD, UNSOLD, CANCELLED, REJECTED, DISPUTED
     }
 
     public enum AuctionStatus {

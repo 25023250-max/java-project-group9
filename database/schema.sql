@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS products (
     description TEXT,
     image VARCHAR(500),
     item_condition VARCHAR(120),
-    status ENUM('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'ACTIVE', 'ENDED', 'SOLD', 'CANCELLED', 'REJECTED', 'DISPUTED') NOT NULL,
+    status ENUM('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'ACTIVE', 'ENDED', 'SOLD', 'UNSOLD', 'CANCELLED', 'REJECTED', 'DISPUTED') NOT NULL,
     buy_now_price BIGINT,
     shipping_info VARCHAR(500),
     buyer_note VARCHAR(500),

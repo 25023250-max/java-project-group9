@@ -4,9 +4,11 @@ import com.biddingapp.client.view.Launcher;
 
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 import java.io.IOException;
 
@@ -84,8 +86,7 @@ public class LoginController {
             stage.setScene(new Scene(root));
             stage.setTitle(title + " - " + username);
             stage.setResizable(true);
-            stage.setMinWidth(1180);
-            stage.setMinHeight(760);
+            fitStageToScreen(stage, 1180, 760);
             stage.centerOnScreen();
             stage.show();
 
@@ -118,5 +119,16 @@ public class LoginController {
         alert.setHeaderText(null);
         alert.setContentText(content);
         alert.showAndWait();
+    }
+
+    private void fitStageToScreen(Stage stage, double preferredWidth, double preferredHeight) {
+        Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
+        double width = Math.min(preferredWidth, bounds.getWidth() * 0.92);
+        double height = Math.min(preferredHeight, bounds.getHeight() * 0.92);
+
+        stage.setMinWidth(Math.min(980, width));
+        stage.setMinHeight(Math.min(640, height));
+        stage.setWidth(width);
+        stage.setHeight(height);
     }
 }

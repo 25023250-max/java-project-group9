@@ -12,6 +12,7 @@ import com.biddingapp.model.Order;
 import com.biddingapp.model.User;
 import com.biddingapp.service.AuctionService;
 import com.biddingapp.service.DemoDataStore;
+import com.biddingapp.service.DomainMapper;
 import com.biddingapp.service.NotificationService;
 import com.biddingapp.service.OrderService;
 import javafx.animation.KeyFrame;
@@ -458,6 +459,7 @@ public class SellerController {
         productDetail.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new Label("Sản phẩm: " + product.getName()),
                 new Label("Mô tả: " + product.getDescription()),
+                new Label("Loại domain: " + domainItemCategory(product, auction)),
                 new Label("Tình trạng: " + product.getCondition()),
                 new Label("Giá khởi điểm: " + ModernUI.money(auction.getStartPrice())),
                 new Label("Giá hiện tại: " + ModernUI.money(auction.getCurrentPrice())),
@@ -674,7 +676,9 @@ public class SellerController {
         name.setWrapText(true);
         name.setMinHeight(42);
 
-        Label status = new Label(ModernUI.statusText(auction.getStatus()));
+        Label status = new Label(product.getStatus() == DomainEnums.ProductStatus.UNSOLD
+                ? "Khong ban duoc"
+                : ModernUI.statusText(auction.getStatus()));
         status.getStyleClass().addAll("badge", sellerStatusTone(auction.getStatus()));
 
         HBox priceRow = new HBox(10,
@@ -831,6 +835,13 @@ public class SellerController {
         return product == null ? "--" : store.categoryById(product.getCategoryId()).map(Category::getName).orElse("--");
     }
 
+    private String domainItemCategory(com.biddingapp.model.Product product, Auction auction) {
+        if (product == null || auction == null) {
+            return "--";
+        }
+        return DomainMapper.domainItemCategory(product, auction, categoryName(product));
+    }
+
     private String leaderName(Auction auction) {
         return auction == null || auction.getLeadingBidderId() == null ? "--" : userName(auction.getLeadingBidderId());
     }
@@ -905,6 +916,14 @@ public class SellerController {
 
     public void onAuctionFinished(String prodName, String winner, String phone, String address, long amount, String img) {
         Platform.runLater(() -> {
+            if (hasNoWinner(winner)) {
+                store.recordAuctionNoSale(prodName);
+                notificationService.notifyUser(ModernUI.SELLER_ID, "Phien ket thuc khong co bid",
+                        prodName + " da ket thuc, khong co ai tra gia. San pham khong ban duoc.",
+                        DomainEnums.NotificationType.AUCTION);
+                refreshVisibleTables();
+                return;
+            }
             store.recordAuctionFinished(prodName, winner, phone, address, amount);
             notificationService.notifyUser(ModernUI.SELLER_ID, "Phiên đã kết thúc",
                     prodName + " có người thắng " + winner + " với giá " + ModernUI.money(amount),
@@ -971,6 +990,12 @@ public class SellerController {
 
     public void onServerError(String message) {
         Platform.runLater(() -> showError(message));
+    }
+
+    private boolean hasNoWinner(String winner) {
+        return winner == null || winner.isBlank()
+                || winner.equalsIgnoreCase("Khong co ai")
+                || winner.equalsIgnoreCase("Không có ai");
     }
 
     private long parseMoneySafe(String value) {

@@ -168,8 +168,10 @@ public class AuctionService {
         long previousPrice = auction.getCurrentPrice();
         if (previousLeader != null) {
             walletService.releaseHold(previousLeader, previousPrice, "Hoan tien do bi vuot gia: " + product.getName());
-            notificationService.notifyUser(previousLeader, "Ban da bi vuot gia",
-                    product.getName() + " co gia moi " + amount, DomainEnums.NotificationType.BID);
+            notificationService.notifyUser(previousLeader, "Bi vuot gia - " + product.getName(),
+                    "Cuoc dau gia (san pham " + product.getName() + ") vua co gia moi "
+                            + amount + ". Ban khong con dan dau phien nay.",
+                    DomainEnums.NotificationType.BID);
         }
         walletService.holdBid(bidderId, amount, "Tam giu bid cho " + product.getName());
 
@@ -181,8 +183,10 @@ public class AuctionService {
         persistAuction(auction);
         notificationService.notifyUser(product.getSellerId(), "Co nguoi vua bid",
                 bidder.getFullName() + " bid " + amount + " cho " + product.getName(), DomainEnums.NotificationType.BID);
-        notificationService.notifyUser(bidderId, "Dat gia thanh cong",
-                "Ban dang dan dau phien " + product.getName(), DomainEnums.NotificationType.BID);
+        notificationService.notifyUser(bidderId, "Dang dan dau - " + product.getName(),
+                "Ban dang dan dau cuoc dau gia (san pham " + product.getName()
+                        + ") voi muc gia " + amount + ".",
+                DomainEnums.NotificationType.BID);
         if (product.getBuyNowPrice() != null && amount >= product.getBuyNowPrice()) {
             finishAuction(auction);
         }
@@ -223,11 +227,12 @@ public class AuctionService {
             orderService.createOrderForAuction(auction);
         }, () -> {
             auction.setStatus(DomainEnums.AuctionStatus.ENDED);
-            product.setStatus(DomainEnums.ProductStatus.ENDED);
+            product.setStatus(DomainEnums.ProductStatus.UNSOLD);
             persistProduct(product);
             persistAuction(auction);
             notificationService.notifyUser(product.getSellerId(), "Phien ket thuc khong co bid",
-                    product.getName() + " da ket thuc nhung chua co bid hop le.", DomainEnums.NotificationType.AUCTION);
+                    product.getName() + " da ket thuc, khong co ai tra gia. San pham khong ban duoc.",
+                    DomainEnums.NotificationType.AUCTION);
         });
     }
 

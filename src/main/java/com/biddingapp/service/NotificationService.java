@@ -6,6 +6,7 @@ import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Notification;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 public class NotificationService {
@@ -29,6 +30,7 @@ public class NotificationService {
     public List<Notification> forUser(String userId) {
         return store.notifications().stream()
                 .filter(notification -> notification.getUserId().equals(userId))
+                .sorted(Comparator.comparing(Notification::getCreatedAt).reversed())
                 .toList();
     }
 

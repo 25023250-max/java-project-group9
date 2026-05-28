@@ -15,6 +15,7 @@ import com.biddingapp.model.Wallet;
 import com.biddingapp.model.WalletTransaction;
 import com.biddingapp.service.AuctionService;
 import com.biddingapp.service.DemoDataStore;
+import com.biddingapp.service.DomainMapper;
 import com.biddingapp.service.NotificationService;
 import com.biddingapp.service.OrderService;
 import com.biddingapp.service.WalletService;
@@ -88,6 +89,7 @@ public class BidderController {
     private Timeline timer;
     private boolean walletVisible;
     private final Set<String> endingSoonNotified = new HashSet<>();
+    private final Set<String> finishedAuctionNotified = new HashSet<>();
 
     @FXML
     public void initialize() {
@@ -311,6 +313,7 @@ public class BidderController {
 
     private void showNotifications() {
         walletVisible = false;
+        resetTransientViews();
         ModernUI.setActive(btnNotifications, btnDashboard, btnMarket, btnBidHistory, btnWins, btnWallet, btnNotifications);
         ListView<String> list = new ListView<>();
         list.getItems().setAll(notificationService.forUser(ModernUI.BIDDER_ID).stream()
@@ -322,6 +325,7 @@ public class BidderController {
 
     private void showNotificationsModern() {
         walletVisible = false;
+        resetTransientViews();
         ModernUI.setActive(btnNotifications, btnDashboard, btnMarket, btnBidHistory, btnWins, btnWallet, btnNotifications);
         List<Notification> notifications = notificationService.forUser(ModernUI.BIDDER_ID);
         VBox cards = new VBox(10);
@@ -349,7 +353,8 @@ public class BidderController {
             case AUCTION, PAYMENT, SHIPPING -> "Thanh cong";
             default -> "Cap nhat he thong";
         };
-        return notificationCard(notification.getType().name(), notification.getTitle(), notification.getContent(), category);
+        return notificationCard(notification.getType().name(), notification.getTitle(), notification.getContent(),
+                category + " - " + ModernUI.dateTime(notification.getCreatedAt()));
     }
 
     private VBox notificationCard(String icon, String title, String content, String category) {
@@ -425,8 +430,10 @@ public class BidderController {
         detailPanel.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new Label(product.getName()),
                 new Label("Mô tả: " + product.getDescription()),
+                new Label("Loại domain: " + domainItemCategory(product, auction)),
                 new Label("Tình trạng: " + product.getCondition()),
-                new Label("Người bán: " + userName(product.getSellerId())),
+                new Label("Người bán: " + userName(product.getSellerId())
+                        + " (" + domainUserRole(product.getSellerId()) + ")"),
                 new Label("Giá khởi điểm: " + ModernUI.money(auction.getStartPrice())),
                 new Label("Giá hiện tại: " + ModernUI.money(auction.getCurrentPrice())),
                 new Label("Bước giá: " + ModernUI.money(auction.getMinStep())),
@@ -509,7 +516,8 @@ public class BidderController {
             selectedAuctionId = auction.getId();
             refreshMarket();
             updateAuctionDetail(auction);
-            showInfo("Thành công", "Bạn đang dẫn đầu phiên " + productName(auction));
+            showInfo("Dang dan dau - " + productName(auction),
+                    "Ban dang dan dau cuoc dau gia (san pham " + productName(auction) + ").");
         } catch (Exception ex) {
             showError(ex.getMessage());
         }
@@ -656,10 +664,19 @@ public class BidderController {
         HBox.setHgrow(metaRow.getChildren().get(0), Priority.ALWAYS);
         HBox.setHgrow(metaRow.getChildren().get(1), Priority.ALWAYS);
 
+        HBox buyNowRow = null;
+        if (product.getBuyNowPrice() != null && product.getBuyNowPrice() > 0) {
+            buyNowRow = new HBox(metric("Gia mua ngay", ModernUI.money(product.getBuyNowPrice())));
+            HBox.setHgrow(buyNowRow.getChildren().get(0), Priority.ALWAYS);
+        }
+
         StackPane image = ModernUI.imageBox(product.getImage());
         image.setPrefSize(270, 170);
         image.setMinSize(270, 170);
         card.getChildren().addAll(image, name, statusRow, priceRow, metaRow);
+        if (buyNowRow != null) {
+            card.getChildren().add(buyNowRow);
+        }
         return card;
     }
 
@@ -708,12 +725,15 @@ public class BidderController {
         List<Bid> items = bidHistoryItems();
         long total = items.size();
         long leading = items.stream()
-                .filter(bid -> ModernUI.BIDDER_ID.equals(auction(bid.getAuctionId()).getLeadingBidderId()))
+                .map(bid -> store.auctionById(bid.getAuctionId()).orElse(null))
+                .filter(auction -> auction != null && ModernUI.BIDDER_ID.equals(auction.getLeadingBidderId()))
                 .count();
         long finished = items.stream()
-                .filter(bid -> auction(bid.getAuctionId()).getStatus() == DomainEnums.AuctionStatus.ENDED
-                        || auction(bid.getAuctionId()).getStatus() == DomainEnums.AuctionStatus.AWAITING_PAYMENT
-                        || auction(bid.getAuctionId()).getStatus() == DomainEnums.AuctionStatus.COMPLETED)
+                .map(bid -> store.auctionById(bid.getAuctionId()).orElse(null))
+                .filter(auction -> auction != null
+                        && (auction.getStatus() == DomainEnums.AuctionStatus.ENDED
+                        || auction.getStatus() == DomainEnums.AuctionStatus.AWAITING_PAYMENT
+                        || auction.getStatus() == DomainEnums.AuctionStatus.COMPLETED))
                 .count();
         long maxBid = items.stream().mapToLong(Bid::getAmount).max().orElse(0);
         HBox stats = new HBox(14,
@@ -728,6 +748,7 @@ public class BidderController {
     private List<Bid> bidHistoryItems() {
         return store.bids().stream()
                 .filter(b -> b.getBidderId().equals(ModernUI.BIDDER_ID))
+                .filter(b -> store.auctionById(b.getAuctionId()).isPresent())
                 .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
                 .toList();
     }
@@ -877,7 +898,8 @@ public class BidderController {
     private List<Auction> bidderAuctions() {
         return store.bids().stream()
                 .filter(b -> b.getBidderId().equals(ModernUI.BIDDER_ID))
-                .map(b -> auction(b.getAuctionId()))
+                .map(b -> store.auctionById(b.getAuctionId()).orElse(null))
+                .filter(auction -> auction != null)
                 .distinct()
                 .toList();
     }
@@ -911,6 +933,17 @@ public class BidderController {
 
     private String categoryName(com.biddingapp.model.Product product) {
         return store.categoryById(product.getCategoryId()).map(Category::getName).orElse("--");
+    }
+
+    private String domainItemCategory(com.biddingapp.model.Product product, Auction auction) {
+        return DomainMapper.domainItemCategory(product, auction, categoryName(product));
+    }
+
+    private String domainUserRole(String userId) {
+        return store.userById(userId)
+                .map(user -> DomainMapper.domainRoleText(user,
+                        store.walletByUserId(userId).map(Wallet::getBalance).orElse(0L)))
+                .orElse("--");
     }
 
     private String leaderName(Auction auction) {
@@ -986,6 +1019,13 @@ public class BidderController {
                 .findFirst()
                 .flatMap(product -> store.auctionByProductId(product.getId()))
                 .orElse(null);
+    }
+
+    private boolean hasParticipatedInProduct(String productName) {
+        Auction auction = auctionByProductName(productName);
+        return auction != null && store.bids().stream()
+                .anyMatch(bid -> bid.getAuctionId().equals(auction.getId())
+                        && bid.getBidderId().equals(ModernUI.BIDDER_ID));
     }
 
     private ScrollPane wrap(Node content) {
@@ -1069,9 +1109,12 @@ public class BidderController {
 
     public void onTimeUpdate(String name, int remainingSeconds) {
         Platform.runLater(() -> {
-            if (remainingSeconds > 0 && remainingSeconds <= 10 && endingSoonNotified.add(name)) {
-                notificationService.notifyUser(ModernUI.BIDDER_ID, "Phien sap ket thuc",
-                        "Phien dau gia sap ket thuc, hay kiem tra lai muc gia cua ban.",
+            if (remainingSeconds > 0 && remainingSeconds <= 10
+                    && hasParticipatedInProduct(name)
+                    && endingSoonNotified.add(name)) {
+                notificationService.notifyUser(ModernUI.BIDDER_ID, "Sap ket thuc - " + name,
+                        "Cuoc dau gia (san pham " + name
+                                + ") sap ket thuc. Hay kiem tra lai muc gia cua ban.",
                         DomainEnums.NotificationType.BID);
             }
             store.updateRemainingSecondsByProductName(name, remainingSeconds);
@@ -1086,10 +1129,11 @@ public class BidderController {
             boolean currentBidderIsMe = socketBidderOverride(bidder) != null;
             store.recordSocketBid(prod, price, bidder, socketBidderOverride(bidder));
             if (count > 0 && wasLeading && !currentBidderIsMe) {
-                notificationService.notifyUser(ModernUI.BIDDER_ID, "Bạn đã bị vượt giá",
-                        bidder + " vừa đặt " + ModernUI.money(price) + " cho " + prod,
+                notificationService.notifyUser(ModernUI.BIDDER_ID, "Bi vuot gia - " + prod,
+                        bidder + " vua dat " + ModernUI.money(price)
+                                + " cho cuoc dau gia (san pham " + prod + ").",
                         DomainEnums.NotificationType.BID);
-                showInfo("Bạn đã bị vượt giá", bidder + " vừa đặt " + ModernUI.money(price) + " cho " + prod);
+                showInfo("Bi vuot gia - " + prod, bidder + " vua dat " + ModernUI.money(price) + " cho " + prod);
             }
             refreshVisible();
         });
@@ -1099,9 +1143,12 @@ public class BidderController {
         Platform.runLater(() -> {
             Auction removedAuction = auctionByProductName(name);
             if (removedAuction != null && ModernUI.BIDDER_ID.equals(removedAuction.getWinnerId())) {
-                notificationService.notifyUser(ModernUI.BIDDER_ID, "San pham da bi xoa",
-                        "San pham ban da thang hien da bi xoa khoi he thong.",
+                notificationService.notifyUser(ModernUI.BIDDER_ID, "San pham da bi xoa - " + name,
+                        "San pham " + name + " ban da thang hien da bi xoa khoi he thong.",
                         DomainEnums.NotificationType.SYSTEM);
+            }
+            if (removedAuction != null && removedAuction.getId().equals(selectedAuctionId)) {
+                selectedAuctionId = null;
             }
             store.removeByProductName(name);
             refreshVisible();
@@ -1110,6 +1157,11 @@ public class BidderController {
 
     public void onAuctionFinished(String prod, String winner, long price, String img) {
         Platform.runLater(() -> {
+            Auction finishedAuction = auctionByProductName(prod);
+            boolean participated = finishedAuction != null && store.bids().stream()
+                    .anyMatch(bid -> bid.getAuctionId().equals(finishedAuction.getId())
+                            && bid.getBidderId().equals(ModernUI.BIDDER_ID));
+            boolean currentBidderWon = isCurrentBidderName(winner);
             store.products().stream()
                     .filter(product -> product.getName().equalsIgnoreCase(prod))
                     .findFirst()
@@ -1118,14 +1170,18 @@ public class BidderController {
                         if (price > 0) {
                             auction.setCurrentPrice(price);
                         }
-                        product(auction).setStatus(DomainEnums.ProductStatus.ENDED);
+                        product(auction).setStatus(hasNoWinner(winner)
+                                ? DomainEnums.ProductStatus.UNSOLD
+                                : DomainEnums.ProductStatus.ENDED);
                         if (isCurrentBidderName(winner)) {
                             auction.setWinnerId(ModernUI.BIDDER_ID);
                             auction.setLeadingBidderId(ModernUI.BIDDER_ID);
                             auction.setStatus(DomainEnums.AuctionStatus.AWAITING_PAYMENT);
                             orderService.createOrderForAuction(auction);
-                            notificationService.notifyUser(ModernUI.BIDDER_ID, "Bạn đã thắng đấu giá",
-                                    prod + " với giá " + ModernUI.money(auction.getCurrentPrice()), DomainEnums.NotificationType.AUCTION);
+                            notificationService.notifyUser(ModernUI.BIDDER_ID, "Thang dau gia - " + prod,
+                                    "Ban da chien thang cuoc dau gia (san pham " + prod + ") voi gia "
+                                            + ModernUI.money(auction.getCurrentPrice()) + ".",
+                                    DomainEnums.NotificationType.AUCTION);
                         } else {
                             store.users().stream()
                                     .filter(user -> user.getFullName().equalsIgnoreCase(winner))
@@ -1139,11 +1195,33 @@ public class BidderController {
                                     : DomainEnums.AuctionStatus.AWAITING_PAYMENT);
                         }
                     });
+            notifyAuctionResult(prod, winner, price, participated, currentBidderWon);
             refreshVisible();
-            if (isCurrentBidderName(winner)) {
+            if (currentBidderWon) {
                 showWins();
             }
         });
+    }
+
+    private void notifyAuctionResult(String productName, String winner, long price,
+                                     boolean participated, boolean currentBidderWon) {
+        if (!participated || currentBidderWon
+                || !finishedAuctionNotified.add(productName.toLowerCase(Locale.ROOT))) {
+            return;
+        }
+        String winnerText = winner == null || winner.isBlank() || winner.equalsIgnoreCase("Khong co ai")
+                ? "khong co nguoi thang"
+                : winner;
+        notificationService.notifyUser(ModernUI.BIDDER_ID, "Thua dau gia - " + productName,
+                "Ban da thua cuoc dau gia (san pham " + productName + "). Nguoi thang: " + winnerText
+                        + (price > 0 ? " voi gia " + ModernUI.money(price) : "") + ".",
+                DomainEnums.NotificationType.BID);
+    }
+
+    private boolean hasNoWinner(String winner) {
+        return winner == null || winner.isBlank()
+                || winner.equalsIgnoreCase("Khong co ai")
+                || winner.equalsIgnoreCase("Không có ai");
     }
 
     public void onVictory(String prod, long price, String img, String winner) {
@@ -1161,8 +1239,9 @@ public class BidderController {
     }
 
     public void onAutoBidEnabled(String productName, long maxAmount) {
-        Platform.runLater(() -> showInfo("Auto-bid", "Da bat auto-bid cho " + productName
-                + " toi da " + ModernUI.money(maxAmount)));
+        Platform.runLater(() -> showInfo("Auto-bid - " + productName,
+                "Da bat auto-bid cho cuoc dau gia (san pham " + productName
+                        + ") toi da " + ModernUI.money(maxAmount)));
     }
 
     public void onError(String errorMsg) {

@@ -20,6 +20,7 @@ import javafx.collections.ObservableList;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -255,6 +256,12 @@ public final class DemoDataStore {
                 .filter(product -> product.getName().equalsIgnoreCase(name))
                 .findFirst()
                 .ifPresent(product -> {
+                    List<String> auctionIds = auctions.stream()
+                            .filter(auction -> auction.getProductId().equals(product.getId()))
+                            .map(Auction::getId)
+                            .toList();
+                    bids.removeIf(bid -> auctionIds.contains(bid.getAuctionId()));
+                    orders.removeIf(order -> auctionIds.contains(order.getAuctionId()));
                     auctions.removeIf(auction -> auction.getProductId().equals(product.getId()));
                     products.remove(product);
                     deleteProduct(product.getId());
@@ -263,6 +270,22 @@ public final class DemoDataStore {
 
     public synchronized Optional<Order> recordAuctionFinished(String productName, String winnerName, long amount) {
         return recordAuctionFinished(productName, winnerName, null, null, amount);
+    }
+
+    public synchronized void recordAuctionNoSale(String productName) {
+        products.stream()
+                .filter(product -> product.getName().equalsIgnoreCase(productName))
+                .findFirst()
+                .flatMap(product -> auctionByProductId(product.getId()))
+                .ifPresent(auction -> {
+                    com.biddingapp.model.Product product = productById(auction.getProductId()).orElseThrow();
+                    auction.setWinnerId(null);
+                    auction.setLeadingBidderId(null);
+                    auction.setStatus(DomainEnums.AuctionStatus.ENDED);
+                    product.setStatus(DomainEnums.ProductStatus.UNSOLD);
+                    persistProduct(product);
+                    persistAuction(auction);
+                });
     }
 
     public synchronized Optional<Order> recordAuctionFinished(String productName, String winnerName,

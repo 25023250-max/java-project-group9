@@ -213,6 +213,7 @@ public final class ModernUI {
             case "PENDING" -> "Chờ xử lý";
             case "PROCESSING" -> "Đang xử lý";
             case "RESOLVED" -> "Đã xử lý";
+            case "UNSOLD" -> "Khong ban duoc";
             default -> status.name();
         };
     }
