@@ -402,6 +402,8 @@ public class BidderController {
                 .limit(5)
                 .map(b -> userName(b.getBidderId()) + " - " + ModernUI.money(b.getAmount()) + " - " + ModernUI.dateTime(b.getCreatedAt()))
                 .toList());
+
+        // --- Manual bid ---
         txtBidAmount = new TextField();
         txtBidAmount.setPromptText("Tối thiểu " + ModernUI.money(auction.getCurrentPrice() + auction.getMinStep()));
         txtBidAmount.setEditable(true);
@@ -410,15 +412,32 @@ public class BidderController {
         Button bid = ModernUI.primaryButton("Gửi giá bid");
         bid.setDisable(auction.getStatus() != DomainEnums.AuctionStatus.ACTIVE);
         bid.setOnAction(event -> placeBid(auction));
-        txtAutoBidAmount = new TextField();
-        txtAutoBidAmount.setPromptText("Gia toi da auto-bid");
-        Button autoBid = ModernUI.secondaryButton("Bat auto-bid");
-        autoBid.setDisable(auction.getStatus() != DomainEnums.AuctionStatus.ACTIVE);
-        autoBid.setOnAction(event -> enableAutoBid(auction));
         HBox bidActions = new HBox(10, txtBidAmount, bid);
         HBox.setHgrow(txtBidAmount, Priority.ALWAYS);
-        HBox autoBidActions = new HBox(10, txtAutoBidAmount, autoBid);
+
+        // --- Auto-bid (nổi bật, dễ tìm) ---
+        txtAutoBidAmount = new TextField();
+        txtAutoBidAmount.setPromptText("Nhập giá tối đa cho auto-bid...");
+        txtAutoBidAmount.setFocusTraversable(true);
+        txtAutoBidAmount.setStyle("-fx-font-size: 13px;");
+        Button autoBid = ModernUI.primaryButton("⚡ Bật Auto-Bid");
+        autoBid.setDisable(auction.getStatus() != DomainEnums.AuctionStatus.ACTIVE);
+        autoBid.setOnAction(event -> enableAutoBid(auction));
+        HBox autoBidRow = new HBox(10, txtAutoBidAmount, autoBid);
         HBox.setHgrow(txtAutoBidAmount, Priority.ALWAYS);
+        autoBidRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label autoBidTitle = new Label("⚡ Auto-Bid (Tự động trả giá)");
+        autoBidTitle.getStyleClass().add("section-title");
+        autoBidTitle.setStyle("-fx-text-fill: #f59e0b; -fx-font-size: 13px; -fx-font-weight: bold;");
+        Label autoBidHint = new Label("Hệ thống sẽ tự động bid thay bạn đến mức giá tối đa này.");
+        autoBidHint.getStyleClass().add("muted");
+        autoBidHint.setWrapText(true);
+        VBox autoBidCard = new VBox(8, autoBidTitle, autoBidHint, autoBidRow);
+        autoBidCard.setStyle("-fx-background-color: #1e1a14; -fx-border-color: #f59e0b; -fx-border-width: 1px; " +
+                "-fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 12px;");
+
+        // --- Buy Now ---
         Button buyNow = ModernUI.primaryButton("Mua ngay");
         boolean canBuyNow = product.getBuyNowPrice() != null && product.getBuyNowPrice() > 0
                 && auction.getStatus() == DomainEnums.AuctionStatus.ACTIVE;
@@ -427,6 +446,7 @@ public class BidderController {
         Button follow = ModernUI.secondaryButton("Theo dõi sản phẩm");
         follow.setOnAction(event -> showInfo("Theo dõi", "Đã thêm " + product.getName() + " vào danh sách theo dõi."));
 
+        // --- Thông tin sản phẩm ---
         detailPanel.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new Label(product.getName()),
                 new Label("Mô tả: " + product.getDescription()),
@@ -439,12 +459,26 @@ public class BidderController {
                 new Label("Bước giá: " + ModernUI.money(auction.getMinStep())),
                 new Label("Người dẫn đầu: " + leaderName(auction)),
                 new Label("Còn lại: " + ModernUI.auctionTimeLeft(auction)),
-                new Label("Tổng bid: " + store.bidCount(auction.getId())),
-                new Label("Lịch sử bid gần nhất"), bidHistory, txtBidAmount, bid, follow);
+                new Label("Tổng bid: " + store.bidCount(auction.getId())));
+
+        // --- Đặt giá thủ công ---
+        Label bidSectionLabel = new Label("Đặt giá");
+        bidSectionLabel.getStyleClass().add("section-title");
+        detailPanel.getChildren().addAll(bidSectionLabel, bidActions);
+
+        // --- Auto-bid nổi bật ---
+        detailPanel.getChildren().add(autoBidCard);
+
+        // --- Lịch sử bid ---
+        Label historyLabel = new Label("Lịch sử bid gần nhất");
+        historyLabel.getStyleClass().add("section-title");
+        detailPanel.getChildren().addAll(historyLabel, bidHistory, follow);
+
+        // --- Mua ngay (nếu có) ---
         if (product.getBuyNowPrice() != null && product.getBuyNowPrice() > 0) {
-            detailPanel.getChildren().addAll(new Label("Gia mua ngay: " + ModernUI.money(product.getBuyNowPrice())), buyNow);
+            Label buyNowLabel = new Label("Mua ngay: " + ModernUI.money(product.getBuyNowPrice()));
+            detailPanel.getChildren().addAll(buyNowLabel, buyNow);
         }
-        detailPanel.getChildren().addAll(new Label("Auto-bid"), autoBidActions);
     }
 
     private void updateWinDetail(Order order) {
@@ -603,7 +637,9 @@ public class BidderController {
             selectedAuctionId = null;
         }
         renderMarketCards(items);
-        if (selected == null || txtBidAmount == null || !txtBidAmount.isFocused()) {
+        boolean bidFocused = txtBidAmount != null && txtBidAmount.isFocused();
+        boolean autoBidFocused = txtAutoBidAmount != null && txtAutoBidAmount.isFocused();
+        if (selected == null || (!bidFocused && !autoBidFocused)) {
             updateAuctionDetail(selected);
         }
     }
