@@ -507,21 +507,26 @@ public class BidderController {
             refreshWins();
             updateWinDetail(order);
         });
-        Button dispute = ModernUI.dangerButton("Khiếu nại");
-        dispute.setOnAction(event -> {
-            orderService.dispute(order.getId(), "Người mua khiếu nại đơn hàng " + order.getId());
-            broadcastOrderUpdate(order);
-            refreshWins();
-            updateWinDetail(order);
-        });
-        Button cancelOrder = ModernUI.dangerButton("Huy don / Khong tiep tuc mua");
-        cancelOrder.setDisable(order.getOrderStatus() == DomainEnums.OrderStatus.COMPLETED
-                || order.getOrderStatus() == DomainEnums.OrderStatus.CANCELLED);
+        Button cancelOrder = ModernUI.dangerButton("\uD83D\uDEAB Hủy đơn / Không tiếp tục mua");
+        cancelOrder.setDisable(
+                order.getOrderStatus() == DomainEnums.OrderStatus.COMPLETED
+                        || order.getOrderStatus() == DomainEnums.OrderStatus.CANCELLED);
         cancelOrder.setOnAction(event -> {
-            runAction(() -> orderService.cancelByBuyer(order.getId()));
-            broadcastOrderUpdate(order);
-            refreshWins();
-            updateWinDetail(order);
+            javafx.scene.control.Alert confirm = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.CONFIRMATION);
+            confirm.setTitle("Xác nhận hủy đơn");
+            confirm.setHeaderText("Bạn có chắc muốn hủy đơn hàng này?");
+            confirm.setContentText(
+                    "Sau khi hủy, sản phẩm sẽ không thể giao hàng và \n"
+                    + "seller sẽ được thông báo. Hành động này không thể hoàn tác.");
+            confirm.showAndWait().ifPresent(response -> {
+                if (response == javafx.scene.control.ButtonType.OK) {
+                    runAction(() -> orderService.cancelByBuyer(order.getId()));
+                    broadcastOrderUpdate(order);
+                    refreshWins();
+                    updateWinDetail(order);
+                }
+            });
         });
         ownedProductDetail.getChildren().addAll(title,
                 ModernUI.imageBox(imageToken(auction(order.getAuctionId()))),
@@ -536,7 +541,7 @@ public class BidderController {
                 new Label("Thanh toán: " + ModernUI.statusText(order.getPaymentStatus())),
                 new Label("Giao hàng: " + ModernUI.statusText(order.getShippingStatus())),
                 new Label("Đơn hàng: " + ModernUI.statusText(order.getOrderStatus())),
-                pay, received, cancelOrder, dispute);
+                pay, received, cancelOrder);
     }
 
     private void placeBid(Auction auction) {

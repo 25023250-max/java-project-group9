@@ -5,6 +5,7 @@ import com.biddingapp.database.DatabaseStore;
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Order;
+import com.biddingapp.model.Product;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -86,16 +87,50 @@ public class OrderService {
         if (order.getOrderStatus() == DomainEnums.OrderStatus.COMPLETED) {
             throw new IllegalArgumentException("Don hang da hoan tat, khong the huy.");
         }
+        if (order.getOrderStatus() == DomainEnums.OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Don hang nay da bi huy truoc do.");
+        }
+
+        // Hoàn tiền nếu buyer đã thanh toán
         if (order.getPaymentStatus() == DomainEnums.PaymentStatus.PAID) {
-            walletService.refund(order.getBuyerId(), order.getFinalPrice(), "Hoan tien do huy don " + order.getId());
+            walletService.refund(order.getBuyerId(), order.getFinalPrice(),
+                    "Hoan tien do huy don " + order.getId());
             order.setPaymentStatus(DomainEnums.PaymentStatus.REFUNDED);
         }
+
+        // Cập nhật trạng thái đơn hàng
         order.setOrderStatus(DomainEnums.OrderStatus.CANCELLED);
+        order.setShippingStatus(DomainEnums.ShippingStatus.WAITING);
         persistOrder(order);
-        notificationService.notifyUser(order.getSellerId(), "Nguoi mua da huy don",
-                "Buyer khong tiep tuc mua don " + order.getId(), DomainEnums.NotificationType.SYSTEM);
-        notificationService.notifyUser(order.getBuyerId(), "Da huy don hang",
-                "Don " + order.getId() + " da duoc huy.", DomainEnums.NotificationType.SYSTEM);
+
+        // Cập nhật trạng thái auction + sản phẩm liên quan
+        store.auctionById(order.getAuctionId()).ifPresent(auction -> {
+            auction.setStatus(DomainEnums.AuctionStatus.CANCELLED);
+            store.productById(auction.getProductId()).ifPresent(product -> {
+                product.setStatus(DomainEnums.ProductStatus.CANCELLED);
+                persistProduct(product);
+
+                // Thông báo chi tiết cho seller
+                String productName = product.getName();
+                notificationService.notifyUser(
+                        order.getSellerId(),
+                        "\u26a0\ufe0f Don hang bi huy - " + productName,
+                        "Nguoi mua da huy don hang san pham [" + productName + "]. " +
+                        "San pham nay hien KHONG the ban duoc, KHONG the xac nhan don hang " +
+                        "va KHONG the giao hang. " +
+                        "Trang thai don hang: DA HUY. " +
+                        "Vui long dang lai san pham neu muon tiep tuc ban.",
+                        DomainEnums.NotificationType.SYSTEM);
+            });
+            persistAuction(auction);
+        });
+
+        // Thông báo cho buyer
+        notificationService.notifyUser(
+                order.getBuyerId(),
+                "Da huy don hang",
+                "Don hang cua ban (" + order.getId() + ") da duoc huy thanh cong.",
+                DomainEnums.NotificationType.SYSTEM);
     }
 
     private Order order(String orderId) {
@@ -108,6 +143,18 @@ public class OrderService {
     private void persistOrder(Order order) {
         if (DatabaseSettings.isEnabled()) {
             DatabaseStore.getInstance().orders().save(order);
+        }
+    }
+
+    private void persistProduct(Product product) {
+        if (DatabaseSettings.isEnabled()) {
+            DatabaseStore.getInstance().products().save(product);
+        }
+    }
+
+    private void persistAuction(Auction auction) {
+        if (DatabaseSettings.isEnabled()) {
+            DatabaseStore.getInstance().auctions().save(auction);
         }
     }
 }

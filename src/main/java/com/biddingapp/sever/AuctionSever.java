@@ -149,16 +149,6 @@ class AuctionServer {
         String error;
     }
 
-    private static class AutoBidCandidate {
-        String bidder;
-        long maxAmount;
-
-        AutoBidCandidate(String bidder, long maxAmount) {
-            this.bidder = bidder;
-            this.maxAmount = maxAmount;
-        }
-    }
-
     private static class ClientHandler extends Thread {
         private final Socket socket;
         private PrintWriter out;
@@ -445,46 +435,88 @@ class AuctionServer {
         }
 
         private void runAutoBids(ServerProduct target) {
-            int guard = 0;
-            while (guard++ < 50 && target.remainingSeconds > 0) {
-                String currentLeader = lastBidders.getOrDefault(target.name, "");
-                long currentPrice = parseLong(target.price, 0);
-                long nextAmount = currentPrice + target.bidStep;
-                AutoBidCandidate candidate = bestAutoBidCandidate(target.name, currentLeader, nextAmount);
-                if (candidate == null) {
-                    return;
-                }
+            String time = new SimpleDateFormat("HH:mm").format(new Date());
+            String productKey = target.name.toLowerCase(Locale.ROOT);
 
-                BidResult result = placeServerBid(target, candidate.bidder, nextAmount,
-                        new SimpleDateFormat("HH:mm").format(new Date()), true);
-                if (!result.success || result.ended) {
-                    return;
-                }
-            }
-        }
-
-        private AutoBidCandidate bestAutoBidCandidate(String productName, String currentLeader, long nextAmount) {
             Map<String, Long> limits;
             synchronized (autoBidLimits) {
-                limits = autoBidLimits.get(productName.toLowerCase(Locale.ROOT));
-                if (limits == null || limits.isEmpty()) {
-                    return null;
-                }
-                String bidder = null;
-                long max = -1;
-                for (Map.Entry<String, Long> entry : limits.entrySet()) {
-                    String candidate = entry.getKey();
-                    long limit = entry.getValue();
-                    if (candidate.equalsIgnoreCase(currentLeader)) {
-                        continue;
-                    }
-                    if (limit >= nextAmount && userBalances.getOrDefault(candidate, 0L) >= nextAmount && limit > max) {
-                        bidder = candidate;
-                        max = limit;
-                    }
-                }
-                return bidder == null ? null : new AutoBidCandidate(bidder, max);
+                Map<String, Long> raw = autoBidLimits.get(productKey);
+                if (raw == null || raw.isEmpty()) return;
+                limits = new HashMap<>(raw);
             }
+
+            long currentPrice = parseLong(target.price, 0);
+            long nextAmount = currentPrice + target.bidStep;
+            String currentLeader = lastBidders.getOrDefault(target.name, "");
+
+            Map<String, Long> candidates = new HashMap<>();
+            for (Map.Entry<String, Long> entry : limits.entrySet()) {
+                String bidder = entry.getKey();
+                long effectiveLimit = Math.min(entry.getValue(), userBalances.getOrDefault(bidder, 0L));
+                if (!bidder.equalsIgnoreCase(currentLeader) && effectiveLimit < nextAmount) {
+                    continue;
+                }
+                candidates.put(bidder, effectiveLimit);
+            }
+
+            if (!currentLeader.isBlank()) {
+                candidates.merge(currentLeader, currentPrice, Math::max);
+            }
+
+            String winner = null;
+            long winnerLimit = -1;
+            String runnerUp = null;
+            long runnerUpLimit = -1;
+            for (Map.Entry<String, Long> entry : candidates.entrySet()) {
+                String bidder = entry.getKey();
+                long limit = entry.getValue();
+                if (isBetterProxyCandidate(bidder, limit, winner, winnerLimit, currentLeader)) {
+                    runnerUp = winner;
+                    runnerUpLimit = winnerLimit;
+                    winner = bidder;
+                    winnerLimit = limit;
+                } else if (isBetterProxyCandidate(bidder, limit, runnerUp, runnerUpLimit, currentLeader)) {
+                    runnerUp = bidder;
+                    runnerUpLimit = limit;
+                }
+            }
+
+            if (winner == null || !limits.containsKey(winner)) {
+                return;
+            }
+
+            long winPrice = runnerUp == null
+                    ? nextAmount
+                    : Math.min(winnerLimit, runnerUpLimit + target.bidStep);
+
+            if (!winner.equalsIgnoreCase(currentLeader)) {
+                if (winnerLimit < nextAmount) {
+                    return;
+                }
+                winPrice = Math.max(winPrice, nextAmount);
+            }
+
+            if (winPrice <= currentPrice || winPrice > winnerLimit) {
+                return;
+            }
+
+            placeServerBid(target, winner, winPrice, time, true);
+        }
+
+        private boolean isBetterProxyCandidate(String bidder, long limit, String currentBest,
+                                               long currentBestLimit, String currentLeader) {
+            if (currentBest == null) {
+                return true;
+            }
+            if (limit != currentBestLimit) {
+                return limit > currentBestLimit;
+            }
+            boolean bidderIsLeader = bidder.equalsIgnoreCase(currentLeader);
+            boolean bestIsLeader = currentBest.equalsIgnoreCase(currentLeader);
+            if (bidderIsLeader != bestIsLeader) {
+                return bidderIsLeader;
+            }
+            return bidder.compareToIgnoreCase(currentBest) < 0;
         }
 
         private void handleApprove(String[] parts) {
