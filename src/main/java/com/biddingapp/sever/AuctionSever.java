@@ -2,6 +2,8 @@ package com.biddingapp.sever;
 
 import com.biddingapp.database.DatabaseStore;
 import com.biddingapp.common.NetworkConfig;
+import com.biddingapp.common.security.AccountValidation;
+import com.biddingapp.common.security.PasswordHasher;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.User;
 import com.biddingapp.model.Wallet;
@@ -153,6 +155,8 @@ class AuctionServer {
         private final Socket socket;
         private PrintWriter out;
         private String clientName = "anonymous";
+        private boolean authenticated;
+        private DomainEnums.Role authenticatedRole;
 
         ClientHandler(Socket socket) {
             this.socket = socket;
@@ -171,8 +175,10 @@ class AuctionServer {
 
                 clientWriters.add(out);
                 broadcastStats();
-                out.println("BALANCE_UPDATE;" + clientName + ";" + userBalances.getOrDefault(clientName, 0L));
-                sendAllProductsToThisClient();
+                if (authenticated) {
+                    out.println("BALANCE_UPDATE;" + clientName + ";" + userBalances.getOrDefault(clientName, 0L));
+                    sendAllProductsToThisClient();
+                }
 
                 String message;
                 while ((message = in.readLine()) != null) {
@@ -192,13 +198,12 @@ class AuctionServer {
 
         private void handleFirstLine(String line) {
             String[] parts = split(line);
-            if ("REGISTER".equals(parts[0])) {
+            if ("LOGIN".equals(parts[0])) {
+                handleLogin(parts);
+            } else if ("REGISTER".equals(parts[0])) {
                 handleRegister(parts);
-                clientName = value(parts, 1, clientName);
-            } else if ("USER".equals(parts[0])) {
-                identify(value(parts, 1, clientName));
             } else {
-                identify(line);
+                out.println("ERROR;Vui long dang nhap truoc khi su dung he thong");
             }
         }
 
@@ -209,18 +214,45 @@ class AuctionServer {
 
             System.out.println("[CMD] " + clientName + ": " + message);
 
+            if ("LOGIN".equals(command)) {
+                handleLogin(parts);
+                return;
+            }
+            if ("REGISTER".equals(command)) {
+                handleRegister(parts);
+                return;
+            }
+            if (!authenticated) {
+                out.println("ERROR;Vui long dang nhap truoc khi su dung he thong");
+                return;
+            }
+
             switch (command) {
-                case "USER" -> identify(value(parts, 1, clientName));
-                case "REGISTER" -> handleRegister(parts);
-                case "POST_PRODUCT" -> handlePostProduct(parts, time);
-                case "BID_REQUEST" -> handleBidRequest(parts, time);
-                case "AUTO_BID" -> handleAutoBid(parts);
-                case "APPROVE" -> handleApprove(parts);
-                case "RELOAD" -> sendAllProductsToThisClient();
-                case "REJECT" -> handleReject(parts);
-                case "DEPOSIT_REQUEST" -> handleDeposit(parts);
+                case "USER" -> out.println("ERROR;Khong the thay doi tai khoan sau khi dang nhap");
+                case "POST_PRODUCT" -> {
+                    if (requireRole(DomainEnums.Role.SELLER)) handlePostProduct(parts, time);
+                }
+                case "BID_REQUEST" -> {
+                    if (requireRole(DomainEnums.Role.BIDDER)) handleBidRequest(parts, time);
+                }
+                case "AUTO_BID" -> {
+                    if (requireRole(DomainEnums.Role.BIDDER)) handleAutoBid(parts);
+                }
+                case "APPROVE" -> {
+                    if (requireRole(DomainEnums.Role.ADMIN)) handleApprove(parts);
+                }
+                case "RELOAD" -> {
+                    out.println("BALANCE_UPDATE;" + clientName + ";" + userBalances.getOrDefault(clientName, 0L));
+                    sendAllProductsToThisClient();
+                }
+                case "REJECT" -> {
+                    if (requireRole(DomainEnums.Role.ADMIN)) handleReject(parts);
+                }
+                case "DEPOSIT_REQUEST" -> {
+                    if (requireRole(DomainEnums.Role.BIDDER)) handleDeposit(parts);
+                }
                 case "ORDER_UPDATE" -> {
-                    if (parts.length >= 5) {
+                    if (requireRole(DomainEnums.Role.SELLER, DomainEnums.Role.BIDDER) && parts.length >= 5) {
                         broadcast(String.join(";", parts));
                     }
                 }
@@ -228,24 +260,71 @@ class AuctionServer {
             }
         }
 
-        private void identify(String username) {
-            clientName = username == null || username.isBlank() ? clientName : username.trim();
-            userBalances.putIfAbsent(clientName, 10000000L);
-            out.println("BALANCE_UPDATE;" + clientName + ";" + userBalances.get(clientName));
-            System.out.println("[USER] " + clientName);
+        private void handleLogin(String[] parts) {
+            String username = value(parts, 1, "").trim();
+            String password = value(parts, 2, "");
+            String validationError = AccountValidation.validateLogin(username, password);
+            if (validationError != null) {
+                out.println("ERROR;" + validationError);
+                return;
+            }
+
+            try {
+                DatabaseStore db = DatabaseStore.getInstance();
+                User user = db.users().findByUsername(username).orElse(null);
+                if (user == null || !PasswordHasher.verify(password, user.getPassword())) {
+                    out.println("ERROR;Tai khoan hoac mat khau khong dung");
+                    return;
+                }
+                if (user.getStatus() == DomainEnums.UserStatus.LOCKED) {
+                    out.println("ERROR;Tai khoan da bi khoa");
+                    return;
+                }
+                if (!PasswordHasher.isHashed(user.getPassword())) {
+                    user.setPassword(PasswordHasher.hash(password));
+                    db.users().update(user);
+                }
+
+                clientName = user.getUsername();
+                authenticated = true;
+                authenticatedRole = user.getRole();
+                long balance = db.wallets().findByUserId(user.getId())
+                        .map(Wallet::getBalance)
+                        .orElse(0L);
+                userBalances.put(clientName, balance);
+                out.println("LOGIN_SUCCESS;" + user.getId() + ";" + clientName + ";" + user.getRole().name());
+                out.println("BALANCE_UPDATE;" + clientName + ";" + balance);
+                sendAllProductsToThisClient();
+                System.out.println("[LOGIN] " + clientName + " - " + user.getRole());
+            } catch (Exception e) {
+                out.println("ERROR;Khong the dang nhap vao MySQL: " + e.getMessage());
+                System.err.println("[LOGIN ERROR] " + e.getMessage());
+            }
+        }
+
+        private boolean requireRole(DomainEnums.Role... roles) {
+            for (DomainEnums.Role role : roles) {
+                if (authenticatedRole == role) {
+                    return true;
+                }
+            }
+            out.println("ERROR;Tai khoan khong co quyen thuc hien thao tac nay");
+            return false;
         }
 
         private void handleRegister(String[] parts) {
             String username = value(parts, 1, "").trim();
-            String password = value(parts, 2, "").trim();
+            String password = value(parts, 2, "");
             String fullName = value(parts, 3, username).trim();
             String email = value(parts, 4, username + "@auctionpro.vn").trim();
-            DomainEnums.Role role = parseRole(value(parts, 5, "BIDDER"));
+            String roleText = value(parts, 5, "BIDDER").trim();
 
-            if (username.isBlank() || password.isBlank()) {
-                out.println("ERROR;Ten dang nhap va mat khau khong duoc rong");
+            String validationError = AccountValidation.validateRegistration(fullName, email, username, password, roleText);
+            if (validationError != null) {
+                out.println("ERROR;" + validationError);
                 return;
             }
+            DomainEnums.Role role = parseRole(roleText);
 
             try {
                 DatabaseStore db = DatabaseStore.getInstance();
@@ -260,7 +339,7 @@ class AuctionServer {
 
                 String userId = "u-" + UUID.randomUUID().toString().substring(0, 8);
                 long initialBalance = role == DomainEnums.Role.BIDDER ? 10000000L : 0L;
-                User user = new User(userId, username, fullName, email, password, "--", "--",
+                User user = new User(userId, username, fullName, email, PasswordHasher.hash(password), "--", "--",
                         role, DomainEnums.UserStatus.ACTIVE, LocalDateTime.now());
                 Wallet wallet = new Wallet("w-" + UUID.randomUUID().toString().substring(0, 8), userId,
                         initialBalance, 0, initialBalance, 0, 0, LocalDateTime.now());
@@ -280,7 +359,7 @@ class AuctionServer {
             String name = value(parts, 1, "San pham");
             String price = value(parts, 2, "0");
             long step = parseLong(value(parts, 3, "1"), 1);
-            int minutes = (int) parseLong(value(parts, 4, "1"), 1);
+            int minutes = (int) Math.max(parseLong(value(parts, 4, "1"), 1), 1);
             String image = value(parts, 5, "");
             long buyNow = parseLong(value(parts, 6, "0"), 0);
 

@@ -1,75 +1,105 @@
 package com.biddingapp.client.controller;
 
+import com.biddingapp.client.SocketClient;
 import com.biddingapp.client.view.Launcher;
-
+import com.biddingapp.common.security.AccountValidation;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.*;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
 import javafx.stage.Stage;
+
 import java.io.IOException;
 
-public class RegisterController {
-
-    @FXML private TextField txtFullName, txtEmail, txtUsername;
+public class RegisterController implements SocketClient.AccountResponseListener {
+    @FXML private TextField txtFullName;
+    @FXML private TextField txtEmail;
+    @FXML private TextField txtUsername;
     @FXML private PasswordField txtPassword;
     @FXML private ComboBox<String> cbRole;
     @FXML private Button btnRegister;
 
-    // Hàm này tự động chạy khi giao diện được nạp lên
     @FXML
     public void initialize() {
-        // Thêm các lựa chọn vào ComboBox Role
         cbRole.setItems(FXCollections.observableArrayList("Bidder", "Seller"));
     }
 
     @FXML
     private void onRegisterClick() {
-        // 1. Lấy dữ liệu từ các ô nhập
         String fullName = txtFullName.getText().trim();
         String email = txtEmail.getText().trim();
-        String user = txtUsername.getText().trim();
-        String pass = txtPassword.getText().trim();
+        String username = txtUsername.getText().trim();
+        String password = txtPassword.getText();
         String role = cbRole.getValue();
 
-        // 2. Validate đầy đủ thông tin
-        if (user.isEmpty() || pass.isEmpty() || fullName.isEmpty() || role == null) {
-            showAlert("Thông báo", "Vui lòng điền đủ thông tin!");
+        String validationError = AccountValidation.validateRegistration(fullName, email, username, password, role);
+        if (validationError != null) {
+            showAlert("Thong bao", validationError);
+            return;
+        }
+        if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+            showAlert("Loi ket noi", "Khong ket noi duoc server. Vui long chay AuctionSever truoc.");
             return;
         }
 
-        // 3. Gửi thông tin đăng ký lên Server
-        if (Launcher.socketClient != null) {
-            Launcher.socketClient.send("REGISTER;" + user + ";" + pass + ";" + fullName + ";" + email + ";" + role);
+        btnRegister.setDisable(true);
+        Launcher.socketClient.setAccountResponseListener(this);
+        if (!Launcher.socketClient.sendCommand("REGISTER", username, password, fullName, email, role)) {
+            btnRegister.setDisable(false);
+            showAlert("Loi ket noi", "Khong gui duoc yeu cau dang ky.");
         }
+    }
 
-        System.out.println("Đăng ký thành công cho: " + user + " với vai trò: " + role);
+    @Override
+    public void onLoginSuccess(String userId, String username, String role) {
+        // Register screen does not send login requests.
+    }
 
-        // 4. Đăng ký xong thì tự động chuyển về trang Login
-        switchToLogin();
+    @Override
+    public void onRegisterSuccess(String username, String role) {
+        Platform.runLater(() -> {
+            Launcher.socketClient.setAccountResponseListener(null);
+            showAlert("Dang ky thanh cong", "Tai khoan " + username + " da duoc luu vao MySQL.");
+            switchToLogin();
+        });
+    }
+
+    @Override
+    public void onAccountError(String message) {
+        Platform.runLater(() -> {
+            btnRegister.setDisable(false);
+            showAlert("Dang ky that bai", message);
+        });
     }
 
     @FXML
     private void onLoginClick() {
+        if (Launcher.socketClient != null) {
+            Launcher.socketClient.setAccountResponseListener(null);
+        }
         switchToLogin();
     }
 
     private void switchToLogin() {
         try {
-            // Đường dẫn đúng — file FXML nằm trực tiếp trong thư mục view, KHÔNG có /fxml/
             String path = "/com/biddingapp/client/view/Login-View.fxml";
             FXMLLoader loader = new FXMLLoader(getClass().getResource(path));
             Parent root = loader.load();
 
             Stage stage = (Stage) btnRegister.getScene().getWindow();
             stage.setScene(new Scene(root));
-            stage.setTitle("Đăng nhập");
+            stage.setTitle("Dang nhap");
             stage.centerOnScreen();
         } catch (IOException e) {
             e.printStackTrace();
-            showAlert("Lỗi", "Không thể chuyển về trang đăng nhập!");
+            showAlert("Loi", "Khong the chuyen ve trang dang nhap.");
         }
     }
 

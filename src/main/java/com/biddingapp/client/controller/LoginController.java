@@ -1,47 +1,74 @@
 package com.biddingapp.client.controller;
 
+import com.biddingapp.client.SocketClient;
 import com.biddingapp.client.view.Launcher;
-
+import com.biddingapp.common.security.AccountValidation;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.*;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+
 import java.io.IOException;
 
-public class LoginController {
-
+public class LoginController implements SocketClient.AccountResponseListener {
     @FXML private TextField txtUsername;
     @FXML private PasswordField txtPassword;
     @FXML private Button btnLogin;
 
     @FXML
     private void onLoginButtonClick() {
-        String user = txtUsername.getText().trim();
-        String pass = txtPassword.getText().trim();
-
-        if (user.isEmpty() || pass.isEmpty()) {
-            showAlert("Thông báo", "Vui lòng nhập tài khoản và mật khẩu!");
+        String username = txtUsername.getText().trim();
+        String password = txtPassword.getText();
+        String validationError = AccountValidation.validateLogin(username, password);
+        if (validationError != null) {
+            showAlert("Thong bao", validationError);
             return;
         }
 
-        // TODO: Sau này gửi LOGIN;user;pass lên Server và nhận role thực sự
-        // Hiện tại dùng logic phân quyền tạm theo tên đăng nhập
-        String role;
-        if (user.equalsIgnoreCase("admin")) {
-            role = "Admin";
-        } else if (user.toLowerCase().contains("seller")) {
-            role = "Seller";
-        } else {
-            role = "Bidder";
+        if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+            showAlert("Loi ket noi", "Khong ket noi duoc server. Vui long chay AuctionSever truoc.");
+            return;
         }
 
-        Launcher.currentUsername = user;
-        Launcher.currentRole = role;
-        navigateToDashboard(role, user);
+        btnLogin.setDisable(true);
+        Launcher.socketClient.setAccountResponseListener(this);
+        if (!Launcher.socketClient.sendCommand("LOGIN", username, password)) {
+            btnLogin.setDisable(false);
+            showAlert("Loi ket noi", "Khong gui duoc yeu cau dang nhap.");
+        }
+    }
+
+    @Override
+    public void onLoginSuccess(String userId, String username, String role) {
+        Platform.runLater(() -> {
+            Launcher.currentUserId = userId;
+            Launcher.currentUsername = username;
+            Launcher.currentRole = role;
+            Launcher.socketClient.setAccountResponseListener(null);
+            navigateToDashboard(displayRole(role), username);
+            btnLogin.setDisable(false);
+        });
+    }
+
+    @Override
+    public void onRegisterSuccess(String username, String role) {
+        // Login screen does not send register requests.
+    }
+
+    @Override
+    public void onAccountError(String message) {
+        Platform.runLater(() -> {
+            btnLogin.setDisable(false);
+            showAlert("Dang nhap that bai", message);
+        });
     }
 
     private void navigateToDashboard(String role, String username) {
@@ -50,37 +77,28 @@ public class LoginController {
             String title;
 
             switch (role) {
-                case "Admin":
+                case "Admin" -> {
                     fxmlFile = "Admin-View.fxml";
-                    title = "Quản trị hệ thống";
-                    break;
-                case "Seller":
+                    title = "Quan tri he thong";
+                }
+                case "Seller" -> {
                     fxmlFile = "Seller-View.fxml";
-                    title = "Kênh Người Bán";
-                    break;
-                default:
+                    title = "Kenh Nguoi Ban";
+                }
+                default -> {
                     fxmlFile = "Bidder-View.fxml";
-                    title = "Kênh Người Mua";
-                    break;
+                    title = "Kenh Nguoi Mua";
+                }
             }
 
-            // Đường dẫn đến file FXML
             String path = "/com/biddingapp/client/view/" + fxmlFile;
             FXMLLoader loader = new FXMLLoader(getClass().getResource(path));
             Parent root = loader.load();
-
-            // --- ĐOẠN CẬP NHẬT QUAN TRỌNG ---
-            // 1. Lấy controller của màn hình vừa load xong
             Object controller = loader.getController();
-
-            // 2. Đưa controller mới cho SocketClient để nó biết nơi gửi tin nhắn về
             if (Launcher.socketClient != null) {
                 Launcher.socketClient.setController(controller);
-
-                // 3. Gửi thông tin đăng nhập lên Server để định danh (dùng ; thống nhất)
-                Launcher.socketClient.send("USER;" + username);
+                Launcher.socketClient.send("RELOAD");
             }
-            // -------------------------------
 
             Stage stage = (Stage) btnLogin.getScene().getWindow();
             stage.setScene(new Scene(root));
@@ -90,27 +108,36 @@ public class LoginController {
             stage.centerOnScreen();
             stage.show();
 
-            System.out.println("Đăng nhập thành công! Vai trò: " + role);
-
+            System.out.println("Dang nhap thanh cong. Vai tro: " + role);
         } catch (IOException e) {
             e.printStackTrace();
-            showAlert("Lỗi hệ thống", "Không tìm thấy file FXML!\nĐường dẫn: /com/biddingapp/client/view/" + role + "-View.fxml");
+            showAlert("Loi he thong", "Khong tim thay file FXML cho vai tro " + role + ".");
         }
     }
 
     @FXML
     private void onRegisterClick() {
         try {
+            if (Launcher.socketClient != null) {
+                Launcher.socketClient.setAccountResponseListener(null);
+            }
             String path = "/com/biddingapp/client/view/Register-View.fxml";
             FXMLLoader loader = new FXMLLoader(getClass().getResource(path));
             Parent root = loader.load();
             Stage stage = (Stage) btnLogin.getScene().getWindow();
             stage.setScene(new Scene(root));
-            stage.setTitle("Đăng ký tài khoản");
+            stage.setTitle("Dang ky tai khoan");
             stage.centerOnScreen();
         } catch (IOException e) {
             e.printStackTrace();
+            showAlert("Loi he thong", "Khong mo duoc man hinh dang ky.");
         }
+    }
+
+    private String displayRole(String role) {
+        if ("ADMIN".equalsIgnoreCase(role)) return "Admin";
+        if ("SELLER".equalsIgnoreCase(role)) return "Seller";
+        return "Bidder";
     }
 
     private void showAlert(String title, String content) {

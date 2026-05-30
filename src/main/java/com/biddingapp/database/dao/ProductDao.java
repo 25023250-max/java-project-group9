@@ -53,7 +53,7 @@ public class ProductDao extends JdbcSupport {
             fill(statement, product);
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new IllegalStateException("Khong them duoc san pham " + product.getId(), e);
+            throw new IllegalStateException("Khong them duoc san pham " + product.getId() + ": " + e.getMessage(), e);
         }
     }
 
@@ -87,7 +87,7 @@ public class ProductDao extends JdbcSupport {
             statement.setString(11, product.getId());
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new IllegalStateException("Khong cap nhat duoc san pham " + product.getId(), e);
+            throw new IllegalStateException("Khong cap nhat duoc san pham " + product.getId() + ": " + e.getMessage(), e);
         }
     }
 

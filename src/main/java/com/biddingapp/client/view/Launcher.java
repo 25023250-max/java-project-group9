@@ -5,6 +5,7 @@ import com.biddingapp.common.NetworkConfig;
 
 public class Launcher {
     public static SocketClient socketClient;
+    public static String currentUserId = "";
     public static String currentUsername = "";
     public static String currentRole = "";
 

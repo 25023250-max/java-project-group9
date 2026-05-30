@@ -385,7 +385,7 @@ public class AdminController {
 
         Button approve = ModernUI.primaryButton("Duyệt đăng");
         approve.setOnAction(event -> runAction(() -> {
-            auctionService.approveAuction(ModernUI.ADMIN_ID, auction.getId());
+            auctionService.approveAuction(currentUserId(), auction.getId());
             if (Launcher.socketClient != null) {
                 Launcher.socketClient.send("APPROVE;" + product.getName());
             }
@@ -396,7 +396,7 @@ public class AdminController {
             dialog.setTitle("Từ chối sản phẩm");
             dialog.setHeaderText("Nhập lý do từ chối");
             dialog.showAndWait().ifPresent(reason -> runAction(() -> {
-                auctionService.rejectAuction(ModernUI.ADMIN_ID, auction.getId(), reason);
+                auctionService.rejectAuction(currentUserId(), auction.getId(), reason);
                 if (Launcher.socketClient != null) {
                     Launcher.socketClient.send("REJECT;" + product.getName());
                 }
@@ -404,7 +404,7 @@ public class AdminController {
         });
         Button cancel = ModernUI.dangerButton("Hủy phiên");
         cancel.setOnAction(event -> runAction(() -> {
-            auctionService.cancelAuction(ModernUI.ADMIN_ID, auction.getId(), "Admin hủy phiên do cần kiểm tra.");
+            auctionService.cancelAuction(currentUserId(), auction.getId(), "Admin hủy phiên do cần kiểm tra.");
             if (Launcher.socketClient != null) {
                 Launcher.socketClient.send("REJECT;" + product.getName());
             }
@@ -651,7 +651,7 @@ public class AdminController {
     }
 
     private void log(String action, String description) {
-        store.adminLogs().add(0, new AdminLog(store.nextId("log"), ModernUI.ADMIN_ID, action, description, LocalDateTime.now()));
+        store.adminLogs().add(0, new AdminLog(store.nextId("log"), currentUserId(), action, description, LocalDateTime.now()));
     }
 
     private void runAction(Runnable runnable) {
@@ -793,5 +793,11 @@ public class AdminController {
 
     private int parseInt(String value) {
         return (int) parseLong(value);
+    }
+
+    private String currentUserId() {
+        return Launcher.currentUserId == null || Launcher.currentUserId.isBlank()
+                ? ModernUI.ADMIN_ID
+                : Launcher.currentUserId;
     }
 }

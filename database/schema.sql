@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS products (
     category_id VARCHAR(40) NOT NULL,
     name VARCHAR(180) NOT NULL,
     description TEXT,
-    image VARCHAR(500),
+    image MEDIUMTEXT,
     item_condition VARCHAR(120),
     status ENUM('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'ACTIVE', 'ENDED', 'SOLD', 'UNSOLD', 'CANCELLED', 'REJECTED', 'DISPUTED') NOT NULL,
     buy_now_price BIGINT,
@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT fk_products_seller FOREIGN KEY (seller_id) REFERENCES users(id),
     CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id)
 );
+
+-- Keep existing development databases compatible with image-data:<mime>:<base64> values.
+ALTER TABLE products MODIFY COLUMN image MEDIUMTEXT;
 
 CREATE TABLE IF NOT EXISTS auctions (
     id VARCHAR(40) PRIMARY KEY,

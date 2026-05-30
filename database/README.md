@@ -10,6 +10,14 @@ SOURCE database/schema.sql;
 
 Neu dung MySQL Workbench, mo `database/schema.sql` va bam Run.
 
+Neu database da ton tai, chay migration de nang cot `products.image` len
+`MEDIUMTEXT`. Anh san pham duoc luu theo dang Base64 nen khong vua voi
+`VARCHAR(500)` cua schema cu:
+
+```sql
+SOURCE D:/JavaProjects/biddingapp/database/migrations/001_expand_product_image.sql;
+```
+
 Neu ban da tao database bang ban schema cu truoc do, cach nhanh nhat khi dang dev la xoa va tao lai:
 
 ```sql
@@ -43,20 +51,21 @@ Hoac bang JVM system properties:
 -Dbiddingapp.db.password="mat_khau_mysql"
 ```
 
-## 3. Bat che do database
+## 3. Che do database
 
-Mac dinh app van chay demo data de khong loi khi MySQL chua bat.
+Mac dinh app dung MySQL de tai khoan moi dang ky co the su dung dung vi va du
+lieu cua chinh no.
 
-Muon dung MySQL:
+Muon tam chay demo data trong RAM:
 
 ```powershell
-$env:BIDDINGAPP_USE_DATABASE="true"
+$env:BIDDINGAPP_USE_DATABASE="false"
 ```
 
 Hoac them JVM option:
 
 ```powershell
--Dbiddingapp.useDatabase=true
+-Dbiddingapp.useDatabase=false
 ```
 
 ## 4. Kiem tra tai khoan moi dang ky
@@ -85,3 +94,13 @@ SELECT *
 FROM wallets
 ORDER BY created_at DESC;
 ```
+
+## 5. Dang nhap bang tai khoan MySQL
+
+Client gui `LOGIN;username;password` cho socket server. Server chi tra
+`LOGIN_SUCCESS;userId;username;role` khi username, password va trang thai tai
+khoan trong bang `users` hop le.
+
+Tai khoan moi duoc luu voi mat khau PBKDF2, khong luu plain text. Ba tai khoan
+seed cu (`admin`, `seller`, `bidder`) van dung mat khau `123`; server se tu
+dong nang cap sang PBKDF2 sau lan dang nhap thanh cong dau tien.

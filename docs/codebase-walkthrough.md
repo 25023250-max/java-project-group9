@@ -69,7 +69,7 @@ AuctionSever.java
   Socket server. Nhận nhiều client, xử lý REGISTER, POST_PRODUCT, BID_REQUEST, APPROVE...
 
 DemoDataStore.java
-  Kho dữ liệu trung gian. Mặc định dùng data mẫu trong RAM, khi bật database thì nạp từ MySQL.
+  Kho dữ liệu trung gian. Mặc định nạp từ MySQL, có thể tắt database để dùng data mẫu trong RAM.
 
 AuctionService.java
   Xử lý nghiệp vụ đấu giá: tạo phiên, duyệt, đặt giá, kết thúc phiên.
@@ -161,7 +161,7 @@ Các lệnh socket đang dùng:
 
 ```text
 REGISTER;username;password;fullName;email;role
-USER;username
+LOGIN;username;password
 POST_PRODUCT;name;price;step;minutes;image
 BID_REQUEST;productName;amount
 APPROVE;productName
@@ -175,6 +175,7 @@ Các message server gửi về:
 
 ```text
 REGISTER_SUCCESS;username;role
+LOGIN_SUCCESS;userId;username;role
 ADD;name;price;remainingSeconds;image;approved;startTime;endTime;bidStep;seller;status
 PRICE_UPDATE;productName;amount;bidder;bidCount
 APPROVED;productName
@@ -242,7 +243,8 @@ FROM users
 ORDER BY created_at DESC;
 ```
 
-Lưu ý: mật khẩu hiện đang lưu plain text để phục vụ demo. App thật nên hash password.
+Lưu ý: tài khoản mới lưu mật khẩu dạng PBKDF2. Ba tài khoản seed cũ vẫn dùng
+`123` và được tự động nâng cấp sang PBKDF2 sau lần đăng nhập thành công đầu tiên.
 
 ## 6. Luồng Đăng Nhập
 
@@ -250,14 +252,6 @@ File:
 
 ```text
 src/main/java/com/biddingapp/client/controller/LoginController.java
-```
-
-Hiện tại đăng nhập vẫn là logic tạm:
-
-```text
-Nếu username là admin     -> role Admin
-Nếu username chứa seller  -> role Seller
-Còn lại                   -> role Bidder
 ```
 
 Luồng:
@@ -269,16 +263,20 @@ Người dùng nhập username/password
 LoginController.onLoginButtonClick()
   |
   v
-tự xác định role
+SocketClient.send("LOGIN;username;password")
   |
   v
-mở Admin-View / Seller-View / Bidder-View
+AuctionSever kiểm tra bảng users trong MySQL
   |
   v
-SocketClient.send("USER;username")
+LOGIN_SUCCESS;userId;username;role
+  |
+  v
+mở Admin-View / Seller-View / Bidder-View theo role từ MySQL
 ```
 
-Phần này chưa kiểm tra password từ MySQL. Nếu muốn hoàn chỉnh, bước tiếp theo là tạo `LOGIN;username;password` và xử lý trong `AuctionSever`.
+Server từ chối tài khoản sai mật khẩu, tài khoản bị khóa và các lệnh socket
+không phù hợp với role đã đăng nhập.
 
 ## 7. Luồng Seller Đăng Sản Phẩm
 
@@ -607,14 +605,14 @@ Controller cũ
   v
 DemoDataStore
   |
-  |-- nếu bật database: load từ MySQL
-  |-- nếu chưa bật: dùng demo data trong RAM
+  |-- mặc định: load từ MySQL
+  |-- nếu tắt database: dùng demo data trong RAM
 ```
 
-Khi bật database:
+Muốn tạm tắt database:
 
 ```powershell
-$env:BIDDINGAPP_USE_DATABASE="true"
+$env:BIDDINGAPP_USE_DATABASE="false"
 ```
 
 Nó sẽ cố gắng load từ MySQL.
@@ -696,24 +694,19 @@ Không nên đọc controller trước toàn bộ, vì controller rất dài. H�
 Những phần vẫn còn là bản chuyển tiếp:
 
 ```text
-Login chưa kiểm tra password từ MySQL.
 DemoDataStore vẫn còn vì controller phụ thuộc nhiều.
 Socket server đang giữ inventory trong RAM.
 Tên package sever bị sai chính tả.
-Password đang lưu plain text.
 Một số chuỗi tiếng Việt trong FXML/controller bị lỗi encoding.
 ```
 
 Lộ trình cải thiện:
 
 ```text
-1. Thêm LOGIN;username;password trên socket server.
-2. Chuyển login sang kiểm tra bảng users.
-3. Chuyển AuctionSever từ inventory RAM sang đọc/ghi products/auctions/bids trong MySQL.
-4. Tách controller không dùng DemoDataStore trực tiếp.
-5. Xóa DemoDataStore sau khi không còn import.
-6. Hash password trước khi lưu.
-7. Đổi package sever -> server nếu đủ thời gian sửa import.
+1. Chuyển AuctionSever từ inventory RAM sang đọc/ghi products/auctions/bids trong MySQL.
+2. Tách controller không dùng DemoDataStore trực tiếp.
+3. Xóa DemoDataStore sau khi không còn import.
+4. Đổi package sever -> server nếu đủ thời gian sửa import.
 ```
 
 ## 18. Tóm Tắt Một Câu

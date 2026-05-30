@@ -11,6 +11,6 @@ public final class DatabaseSettings {
         }
 
         String env = System.getenv("BIDDINGAPP_USE_DATABASE");
-        return env != null && Boolean.parseBoolean(env);
+        return env == null || Boolean.parseBoolean(env);
     }
 }

@@ -33,10 +33,12 @@ public class SocketClient {
     private static final String CMD_BALANCE_UPDATE = "BALANCE_UPDATE";
     private static final String CMD_BID_SYNC = "BID_SYNC";
     private static final String CMD_ERROR = "ERROR";
+    private static final String CMD_LOGIN_SUCCESS = "LOGIN_SUCCESS";
     private static final String CMD_ORDER_UPDATE = "ORDER_UPDATE";
     private static final String CMD_PRICE_UPDATE = "PRICE_UPDATE";
     private static final String CMD_POST_PRODUCT_OK = "POST_PRODUCT_OK";
     private static final String CMD_REJECT = "REJECT";
+    private static final String CMD_REGISTER_SUCCESS = "REGISTER_SUCCESS";
     private static final String CMD_SELLER_STATS = "SELLER_STATS";
     private static final String CMD_SYNC_STATS = "SYNC_STATS";
     private static final String CMD_TIME = "TIME";
@@ -49,6 +51,15 @@ public class SocketClient {
     private PrintWriter out;
     private BufferedReader in;
     private volatile Object controller;
+    private volatile AccountResponseListener accountResponseListener;
+
+    public interface AccountResponseListener {
+        void onLoginSuccess(String userId, String username, String role);
+
+        void onRegisterSuccess(String username, String role);
+
+        void onAccountError(String message);
+    }
 
     public SocketClient(String host, int port) {
         this.host = host;
@@ -102,6 +113,10 @@ public class SocketClient {
         this.controller = controller;
     }
 
+    public void setAccountResponseListener(AccountResponseListener listener) {
+        this.accountResponseListener = listener;
+    }
+
     public boolean isConnected() {
         return socket != null && socket.isConnected() && !socket.isClosed() && out != null;
     }
@@ -136,6 +151,33 @@ public class SocketClient {
 
         String[] parts = message.split(DELIMITER, -1);
         String command = value(parts, 0, "");
+        AccountResponseListener accountListener = accountResponseListener;
+        if (accountListener != null) {
+            switch (command) {
+                case CMD_LOGIN_SUCCESS -> {
+                    accountListener.onLoginSuccess(
+                            value(parts, 1, ""),
+                            value(parts, 2, ""),
+                            value(parts, 3, "")
+                    );
+                    return;
+                }
+                case CMD_REGISTER_SUCCESS -> {
+                    accountListener.onRegisterSuccess(
+                            value(parts, 1, ""),
+                            value(parts, 2, "")
+                    );
+                    return;
+                }
+                case CMD_ERROR -> {
+                    accountListener.onAccountError(value(parts, 1, "Co loi tu may chu."));
+                    return;
+                }
+                default -> {
+                    // Realtime messages can arrive while the login or register form is open.
+                }
+            }
+        }
         Object activeController = controller;
 
         if (activeController instanceof AdminController adminController) {

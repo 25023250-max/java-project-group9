@@ -40,6 +40,7 @@ public class AuctionService {
         Category productCategory = category == null
                 ? store.categories().stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Chua co danh muc mac dinh."))
                 : category;
+        persistCategory(productCategory);
 
         var existingProduct = store.products().stream()
                 .filter(product -> product.getSellerId().equals(sellerId))
@@ -80,10 +81,15 @@ public class AuctionService {
         Auction auction = new Auction(store.nextId("a"), productId, startPrice, startPrice, minStep, startTime,
                 endTime, DomainEnums.AuctionStatus.PENDING_APPROVAL, null, null, LocalDateTime.now());
 
+        persistProduct(product);
+        try {
+            persistAuction(auction);
+        } catch (RuntimeException e) {
+            deleteProduct(product.getId());
+            throw e;
+        }
         store.products().add(0, product);
         store.auctions().add(0, auction);
-        persistProduct(product);
-        persistAuction(auction);
         notificationService.notifyAdmins("San pham moi cho duyet", cleanName + " vua duoc Seller gui len.",
                 DomainEnums.NotificationType.PRODUCT);
         notificationService.notifyUser(sellerId, "Da gui san pham cho duyet",
@@ -249,6 +255,18 @@ public class AuctionService {
     private void persistProduct(com.biddingapp.model.Product product) {
         if (DatabaseSettings.isEnabled()) {
             DatabaseStore.getInstance().products().save(product);
+        }
+    }
+
+    private void persistCategory(Category category) {
+        if (DatabaseSettings.isEnabled()) {
+            DatabaseStore.getInstance().categories().save(category);
+        }
+    }
+
+    private void deleteProduct(String productId) {
+        if (DatabaseSettings.isEnabled()) {
+            DatabaseStore.getInstance().products().deleteById(productId);
         }
     }
 

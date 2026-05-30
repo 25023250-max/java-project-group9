@@ -100,6 +100,7 @@ public class SellerController {
     private VBox orderDetail;
     private String selectedSellerOrderId;
     private Timeline timer;
+    private boolean dashboardVisible;
 
     @FXML
     public void initialize() {
@@ -123,13 +124,14 @@ public class SellerController {
     }
 
     private void showDashboard() {
+        dashboardVisible = true;
         ModernUI.setActive(btnDashboard, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
         auctionService.refreshAuctionStatuses();
 
         List<Auction> sellerAuctions = sellerAuctions();
         long active = sellerAuctions.stream().filter(a -> a.getStatus() == DomainEnums.AuctionStatus.ACTIVE).count();
         long pending = sellerAuctions.stream().filter(a -> a.getStatus() == DomainEnums.AuctionStatus.PENDING_APPROVAL).count();
-        long sold = store.orders().stream().filter(o -> o.getSellerId().equals(ModernUI.SELLER_ID)).count();
+        long sold = store.orders().stream().filter(o -> o.getSellerId().equals(currentUserId())).count();
         long bids = sellerAuctions.stream().mapToLong(a -> store.bidCount(a.getId())).sum();
         long awaiting = sellerOrders().stream().filter(o -> o.getOrderStatus() == DomainEnums.OrderStatus.AWAITING_PAYMENT).count();
         long revenue = sellerOrders().stream()
@@ -145,7 +147,7 @@ public class SellerController {
                 ModernUI.statCard("S", "Đã bán", String.valueOf(sold), "Tất cả giao dịch", "tone-purple"));
         HBox stats2 = new HBox(14,
                 ModernUI.statCard("B", "Tổng lượt bid", String.valueOf(bids), "Cập nhật theo sản phẩm", "tone-cyan"),
-                ModernUI.statCard("T", "Chờ xác nhận", String.valueOf(awaiting), "Cần theo dõi", "tone-amber"),
+                ModernUI.statCard("T", "Chờ thanh toán", String.valueOf(awaiting), "Người mua cần xử lý", "tone-amber"),
                 ModernUI.statCard("%", "Tỷ lệ thành công", successRate + "%", "Giao dịch hoàn tất", "tone-green"));
 
         LineChart<String, Number> revenueChart = new LineChart<>(ModernUI.categoryAxis(), ModernUI.numberAxis());
@@ -200,6 +202,7 @@ public class SellerController {
     }
 
     private void showPostProduct() {
+        dashboardVisible = false;
         ModernUI.setActive(btnPostProduct, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
 
         txtName = new TextField();
@@ -281,6 +284,7 @@ public class SellerController {
     }
 
     private void showMyProducts() {
+        dashboardVisible = false;
         ModernUI.setActive(btnMyProducts, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
 
         myProductsTable = null;
@@ -305,6 +309,7 @@ public class SellerController {
     }
 
     private void showWinnerManagement() {
+        dashboardVisible = false;
         ModernUI.setActive(btnWinner, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
 
         orderTable = null;
@@ -329,9 +334,10 @@ public class SellerController {
     }
 
     private void showNotifications() {
+        dashboardVisible = false;
         ModernUI.setActive(btnNotifications, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
         ListView<String> notifications = new ListView<>();
-        notifications.getItems().setAll(notificationService.forUser(ModernUI.SELLER_ID).stream()
+        notifications.getItems().setAll(notificationService.forUser(currentUserId()).stream()
                 .map(n -> ModernUI.dateTime(n.getCreatedAt()) + " - " + n.getTitle() + ": " + n.getContent())
                 .toList());
         root.setCenter(wrap(ModernUI.page("Thông báo", "Theo dõi bid, duyệt sản phẩm và giao dịch.",
@@ -339,8 +345,9 @@ public class SellerController {
     }
 
     private void showNotificationsModern() {
+        dashboardVisible = false;
         ModernUI.setActive(btnNotifications, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
-        List<Notification> notifications = notificationService.forUser(ModernUI.SELLER_ID);
+        List<Notification> notifications = notificationService.forUser(currentUserId());
         VBox cards = new VBox(10);
         if (notifications.isEmpty()) {
             cards.getChildren().add(notificationCard("SYSTEM", "Chua co thong bao",
@@ -493,11 +500,12 @@ public class SellerController {
             if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
                 throw new IllegalStateException("Chua ket noi duoc may chu dau gia. Hay kiem tra IP server va port 1234.");
             }
-            auctionService.createProductAndAuction(ModernUI.SELLER_ID, category, productName,
+            auctionService.createProductAndAuction(currentUserId(), category, productName,
                     txtDescription.getText(), cbCondition.getValue(), startPrice, minStep, buyNow, start, end,
                     selectedImageToken, txtShipping.getText(), txtBuyerNote.getText());
+            long durationMinutes = Math.max(java.time.Duration.between(start, end).toMinutes(), 1);
             boolean sent = Launcher.socketClient.send("POST_PRODUCT;" + productName + ";" + startPrice + ";" +
-                    minStep + ";" + java.time.Duration.between(start, end).toMinutes() + ";" + selectedImageToken + ";"
+                    minStep + ";" + durationMinutes + ";" + selectedImageToken + ";"
                     + (buyNow == null ? "" : buyNow));
             if (!sent) {
                 throw new IllegalStateException("Khong gui duoc san pham len may chu dau gia.");
@@ -601,6 +609,10 @@ public class SellerController {
 
     private void refreshVisibleTables() {
         auctionService.refreshAuctionStatuses();
+        if (dashboardVisible) {
+            showDashboard();
+            return;
+        }
         if (myProductsTable != null) {
             refreshMyProductsTable();
         }
@@ -804,21 +816,21 @@ public class SellerController {
 
     private List<Order> sellerOrders() {
         return store.orders().stream()
-                .filter(order -> order.getSellerId().equals(ModernUI.SELLER_ID))
+                .filter(order -> order.getSellerId().equals(currentUserId()))
                 .sorted(Comparator.comparing(Order::getCreatedAt).reversed())
                 .toList();
     }
 
     private boolean isSellerProduct(String productId) {
         return store.productById(productId)
-                .map(product -> product.getSellerId().equals(ModernUI.SELLER_ID)
+                .map(product -> product.getSellerId().equals(currentUserId())
                         || userName(product.getSellerId()).equalsIgnoreCase(currentSellerName()))
                 .orElse(false);
     }
 
     private String currentSellerName() {
         return Launcher.currentUsername == null || Launcher.currentUsername.isBlank()
-                ? userName(ModernUI.SELLER_ID)
+                ? userName(currentUserId())
                 : Launcher.currentUsername;
     }
 
@@ -918,14 +930,14 @@ public class SellerController {
         Platform.runLater(() -> {
             if (hasNoWinner(winner)) {
                 store.recordAuctionNoSale(prodName);
-                notificationService.notifyUser(ModernUI.SELLER_ID, "Phien ket thuc khong co bid",
+                notificationService.notifyUser(currentUserId(), "Phien ket thuc khong co bid",
                         prodName + " da ket thuc, khong co ai tra gia. San pham khong ban duoc.",
                         DomainEnums.NotificationType.AUCTION);
                 refreshVisibleTables();
                 return;
             }
             store.recordAuctionFinished(prodName, winner, phone, address, amount);
-            notificationService.notifyUser(ModernUI.SELLER_ID, "Phiên đã kết thúc",
+            notificationService.notifyUser(currentUserId(), "Phiên đã kết thúc",
                     prodName + " có người thắng " + winner + " với giá " + ModernUI.money(amount),
                     DomainEnums.NotificationType.AUCTION);
             refreshVisibleTables();
@@ -1012,5 +1024,11 @@ public class SellerController {
         } catch (Exception ignored) {
             return fallback;
         }
+    }
+
+    private String currentUserId() {
+        return Launcher.currentUserId == null || Launcher.currentUserId.isBlank()
+                ? ModernUI.SELLER_ID
+                : Launcher.currentUserId;
     }
 }
