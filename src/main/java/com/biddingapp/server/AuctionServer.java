@@ -247,7 +247,9 @@ public class AuctionServer {
             case "BID_SYNC" -> SocketMessage.of("BID_SYNC", "auctionId", product == null ? "" : product.auctionId,
                     "productName", value(parts, 1, ""), "amount", value(parts, 2, "0"),
                     "bidder", value(parts, 3, "--"), "time", value(parts, 4, "--"));
-            case "APPROVED", "REJECT" -> SocketMessage.of(type, "auctionId", product == null ? "" : product.auctionId,
+            case "APPROVED", "REJECT" -> SocketMessage.of(type,
+                    "auctionId", product == null ? "" : product.auctionId,
+                    "productId", product == null ? "" : product.productId,
                     "productName", value(parts, 1, ""));
             case "AUCTION_FINISH" -> SocketMessage.of("AUCTION_FINISH",
                     "auctionId", product == null ? "" : product.auctionId, "productName", value(parts, 1, ""),
@@ -1243,6 +1245,7 @@ public class AuctionServer {
             String productName = value(parts, 1, "");
             String displayName = productName;
             String auctionId = productName;
+            String productId = "";
             synchronized (inventory) {
                 ServerProduct product = inventory.stream()
                         .filter(item -> item.auctionId.equals(productName) || item.name.equals(productName))
@@ -1251,6 +1254,7 @@ public class AuctionServer {
                 if (product != null) {
                     displayName = product.name;
                     auctionId = product.auctionId;
+                    productId = product.productId;
                     try {
                         persistRejected(product);
                     } catch (RuntimeException e) {
@@ -1260,13 +1264,15 @@ public class AuctionServer {
                     inventory.remove(product);
                 }
             }
-            broadcast(SocketMessage.of("REJECT", "auctionId", auctionId, "productName", displayName));
+            removeServerProductState(auctionId);
+            broadcast(SocketMessage.of("REJECT", "auctionId", auctionId, "productId", productId, "productName", displayName));
         }
 
         private void handleSellerDelete(String[] parts) {
             String productName = value(parts, 1, "");
             String displayName = productName;
             String auctionId = productName;
+            String productId = "";
             synchronized (inventory) {
                 ServerProduct product = inventory.stream()
                         .filter(item -> item.auctionId.equals(productName) || item.name.equals(productName))
@@ -1282,6 +1288,7 @@ public class AuctionServer {
                 }
                 displayName = product.name;
                 auctionId = product.auctionId;
+                productId = product.productId;
                 try {
                     persistRejected(product);
                 } catch (RuntimeException e) {
@@ -1290,7 +1297,20 @@ public class AuctionServer {
                 }
                 inventory.remove(product);
             }
-            broadcast(SocketMessage.of("REJECT", "auctionId", auctionId, "productName", displayName));
+            removeServerProductState(auctionId);
+            broadcast(SocketMessage.of("REJECT", "auctionId", auctionId, "productId", productId, "productName", displayName));
+        }
+
+        private void removeServerProductState(String auctionId) {
+            if (auctionId == null || auctionId.isBlank()) {
+                return;
+            }
+            synchronized (bidHistory) {
+                bidHistory.removeIf(bid -> auctionId.equals(bid.auctionId));
+            }
+            bidCounts.remove(auctionId);
+            lastBidders.remove(auctionId);
+            autoBidLimits.remove(auctionId);
         }
 
         private void handleDeposit(String[] parts) {
@@ -1341,6 +1361,16 @@ public class AuctionServer {
                 return;
             }
             for (Order order : db.orders().findAll()) {
+                Auction auction = db.auctions().findById(order.getAuctionId()).orElse(null);
+                if (auction == null || auction.getStatus() == DomainEnums.AuctionStatus.REJECTED
+                        || auction.getStatus() == DomainEnums.AuctionStatus.CANCELLED) {
+                    continue;
+                }
+                Product product = db.products().findById(auction.getProductId()).orElse(null);
+                if (product == null || product.getStatus() == DomainEnums.ProductStatus.REJECTED
+                        || product.getStatus() == DomainEnums.ProductStatus.CANCELLED) {
+                    continue;
+                }
                 if (authenticatedRole == DomainEnums.Role.ADMIN
                         || currentUser.getId().equals(order.getSellerId())
                         || currentUser.getId().equals(order.getBuyerId())) {

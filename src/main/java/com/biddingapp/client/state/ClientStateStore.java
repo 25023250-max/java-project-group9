@@ -60,12 +60,29 @@ public final class ClientStateStore {
             DatabaseStore db = DatabaseStore.getInstance();
             users.setAll(db.users().findAll());
             categories.setAll(db.categories().findAll());
-            products.setAll(db.products().findAll());
-            auctions.setAll(db.auctions().findAll());
-            bids.setAll(db.bids().findAll());
+            List<com.biddingapp.model.Product> visibleProducts = db.products().findAll().stream()
+                    .filter(product -> product.getStatus() != DomainEnums.ProductStatus.REJECTED)
+                    .toList();
+            List<String> visibleProductIds = visibleProducts.stream()
+                    .map(com.biddingapp.model.Product::getId)
+                    .toList();
+            List<Auction> visibleAuctions = db.auctions().findAll().stream()
+                    .filter(auction -> auction.getStatus() != DomainEnums.AuctionStatus.REJECTED)
+                    .filter(auction -> visibleProductIds.contains(auction.getProductId()))
+                    .toList();
+            List<String> visibleAuctionIds = visibleAuctions.stream()
+                    .map(Auction::getId)
+                    .toList();
+            products.setAll(visibleProducts);
+            auctions.setAll(visibleAuctions);
+            bids.setAll(db.bids().findAll().stream()
+                    .filter(bid -> visibleAuctionIds.contains(bid.getAuctionId()))
+                    .toList());
             wallets.setAll(db.wallets().findAll());
             walletTransactions.setAll(db.walletTransactions().findAll());
-            orders.setAll(db.orders().findAll());
+            orders.setAll(db.orders().findAll().stream()
+                    .filter(order -> visibleAuctionIds.contains(order.getAuctionId()))
+                    .toList());
             notifications.setAll(db.notifications().findAll());
             adminLogs.setAll(db.adminLogs().findAll());
             System.out.println("[DB] Da nap du lieu tu MySQL.");
@@ -288,20 +305,24 @@ public final class ClientStateStore {
 
     public synchronized void removeByProductName(String name) {
         String key = name == null ? "" : name.trim();
-        products.stream()
-                .filter(product -> product.getName().equalsIgnoreCase(key)
+        Optional<com.biddingapp.model.Product> productOpt = products.stream()
+                .filter(product -> Objects.equals(product.getId(), key)
+                        || product.getName().equalsIgnoreCase(key)
                         || auctionByProductId(product.getId()).map(auction -> Objects.equals(auction.getId(), key)).orElse(false))
-                .findFirst()
-                .ifPresent(product -> {
-                    List<String> auctionIds = auctions.stream()
-                            .filter(auction -> Objects.equals(auction.getProductId(), product.getId()))
-                            .map(Auction::getId)
-                            .toList();
-                    bids.removeIf(bid -> auctionIds.contains(bid.getAuctionId()));
-                    orders.removeIf(order -> auctionIds.contains(order.getAuctionId()));
-                    auctions.removeIf(auction -> Objects.equals(auction.getProductId(), product.getId()));
-                    products.remove(product);
-                });
+                .findFirst();
+        List<String> auctionIds = productOpt
+                .map(product -> auctions.stream()
+                        .filter(auction -> Objects.equals(auction.getProductId(), product.getId()))
+                        .map(Auction::getId)
+                        .toList())
+                .orElseGet(() -> auctions.stream()
+                        .filter(auction -> Objects.equals(auction.getId(), key))
+                        .map(Auction::getId)
+                        .toList());
+        bids.removeIf(bid -> auctionIds.contains(bid.getAuctionId()));
+        orders.removeIf(order -> auctionIds.contains(order.getAuctionId()));
+        auctions.removeIf(auction -> auctionIds.contains(auction.getId()));
+        productOpt.ifPresent(products::remove);
     }
 
     public synchronized Optional<Order> recordAuctionFinished(String productName, String winnerName, long amount) {

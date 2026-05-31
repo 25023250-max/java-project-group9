@@ -147,7 +147,7 @@ public class SocketClient {
             case "SYNC_STATS" -> controller.syncStats(message.longValue("revenue", 0), message.intValue("users", 0));
             case "APPROVED" -> controller.onProductApproved(message.value("productName", ""));
             case "TIME" -> controller.onTimeUpdate(message.value("productName", ""), message.intValue("remainingSeconds", 0));
-            case "REJECT" -> controller.onProductRemoved(message.value("productName", ""));
+            case "REJECT" -> controller.onProductRemoved(removalKey(message));
             case "AUCTION_FINISH" -> controller.onAuctionFinished(
                     message.value("productName", "--"), message.value("winner", "--"), message.value("phone", "--"),
                     message.value("address", "--"), message.longValue("price", 0), message.value("imageUrl", ""),
@@ -190,7 +190,7 @@ public class SocketClient {
             case "TIME" -> controller.onTimeUpdate(message.value("productName", ""), message.intValue("remainingSeconds", 0));
             case "PRICE_UPDATE", "BID_SYNC" -> controller.onPriceUpdated(
                     message.value("productName", "--"), message.longValue("amount", 0), message.value("bidder", "--"));
-            case "REJECT" -> controller.onProductRemoved(message.value("productName", ""));
+            case "REJECT" -> controller.onProductRemoved(removalKey(message));
             case "ORDER_UPDATE" -> controller.onOrderUpdated(
                     message.value("productName", "--"), message.value("paymentStatus", "HELD"),
                     message.value("shippingStatus", "WAITING"), message.value("orderStatus", "AWAITING_PAYMENT"));
@@ -233,7 +233,7 @@ public class SocketClient {
             case "VICTORY" -> controller.onVictory(
                     message.value("productName", "--"), message.longValue("price", 0),
                     message.value("imageUrl", ""), message.value("winner", ""));
-            case "REJECT" -> controller.onProductRemoved(message.value("productName", ""));
+            case "REJECT" -> controller.onProductRemoved(removalKey(message));
             case "ORDER_UPDATE" -> controller.onOrderUpdated(
                     message.value("productName", "--"), message.value("paymentStatus", "HELD"),
                     message.value("shippingStatus", "WAITING"), message.value("orderStatus", "AWAITING_PAYMENT"));
@@ -248,6 +248,18 @@ public class SocketClient {
         String targetUser = message.value("username", "");
         String currentUser = Launcher.currentUsername == null ? "" : Launcher.currentUsername.trim();
         return currentUser.isBlank() || targetUser.isBlank() || targetUser.equalsIgnoreCase(currentUser);
+    }
+
+    private String removalKey(SocketMessage message) {
+        String auctionId = message.value("auctionId", "");
+        if (!auctionId.isBlank()) {
+            return auctionId;
+        }
+        String productId = message.value("productId", "");
+        if (!productId.isBlank()) {
+            return productId;
+        }
+        return message.value("productName", "");
     }
 
     private void logIgnored(String command) {
