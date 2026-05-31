@@ -274,9 +274,7 @@ public final class ClientStateStore {
     }
 
     public synchronized void updateRemainingSecondsByProductName(String name, int remainingSeconds) {
-        products.stream()
-                .filter(product -> product.getName().equalsIgnoreCase(name))
-                .findFirst()
+        productByKey(name)
                 .flatMap(product -> auctionByProductId(product.getId()))
                 .ifPresent(auction -> {
                     auction.setEndTime(LocalDateTime.now().plusSeconds(Math.max(remainingSeconds, 0)));
@@ -288,9 +286,7 @@ public final class ClientStateStore {
     }
 
     public synchronized void approveByProductName(String name) {
-        products.stream()
-                .filter(product -> product.getName().equalsIgnoreCase(name))
-                .findFirst()
+        productByKey(name)
                 .ifPresent(product -> {
                     product.setStatus(DomainEnums.ProductStatus.ACTIVE);
                     auctionByProductId(product.getId()).ifPresent(auction -> {
@@ -474,9 +470,7 @@ public final class ClientStateStore {
     }
 
     public synchronized Optional<Bid> recordSocketBid(String productName, long amount, String bidderName, String bidderIdOverride) {
-        Optional<com.biddingapp.model.Product> productOpt = products.stream()
-                .filter(product -> product.getName().equalsIgnoreCase(productName))
-                .findFirst();
+        Optional<com.biddingapp.model.Product> productOpt = productByKey(productName);
         if (productOpt.isEmpty()) {
             return Optional.empty();
         }
@@ -503,6 +497,17 @@ public final class ClientStateStore {
         Bid bid = new Bid(nextId("b"), auction.getId(), bidder.getId(), amount, LocalDateTime.now());
         bids.add(0, bid);
         return Optional.of(bid);
+    }
+
+    private Optional<com.biddingapp.model.Product> productByKey(String key) {
+        String clean = key == null ? "" : key.trim();
+        return products.stream()
+                .filter(product -> Objects.equals(product.getId(), clean)
+                        || product.getName().equalsIgnoreCase(clean)
+                        || auctionByProductId(product.getId())
+                        .map(auction -> Objects.equals(auction.getId(), clean))
+                        .orElse(false))
+                .findFirst();
     }
 
     private User findOrCreateUserByName(String name, DomainEnums.Role role) {

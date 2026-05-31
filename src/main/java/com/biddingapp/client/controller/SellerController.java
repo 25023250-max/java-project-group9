@@ -1162,8 +1162,12 @@ public class SellerController {
     }
 
     public void onPriceUpdated(String prod, long price, String bidder) {
+        onPriceUpdated(prod, price, bidder, prod);
+    }
+
+    public void onPriceUpdated(String prod, long price, String bidder, String productKey) {
         Platform.runLater(() -> {
-            store.recordSocketBid(prod, price, bidder, null);
+            store.recordSocketBid(productKey, price, bidder, null);
             refreshVisibleTables();
         });
     }
@@ -1202,8 +1206,12 @@ public class SellerController {
     }
 
     public void onTimeUpdate(String name, int remainingSeconds) {
+        onTimeUpdate(name, name, remainingSeconds);
+    }
+
+    public void onTimeUpdate(String key, String name, int remainingSeconds) {
         Platform.runLater(() -> {
-            store.updateRemainingSecondsByProductName(name, remainingSeconds);
+            store.updateRemainingSecondsByProductName(key, remainingSeconds);
             refreshRealtimeTick();
         });
     }

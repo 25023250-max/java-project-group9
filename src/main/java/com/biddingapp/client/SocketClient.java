@@ -143,10 +143,11 @@ public class SocketClient {
                     message.value("categoryId", ""), message.value("categoryName", ""), message.value("description", ""),
                     message.value("condition", ""), message.value("shippingInfo", ""), message.value("buyerNote", ""));
             case "PRICE_UPDATE", "BID_SYNC" -> controller.onNewBidReceived(
-                    message.value("bidder", "--"), message.longValue("amount", 0), message.value("productName", "--"));
+                    message.value("bidder", "--"), message.longValue("amount", 0),
+                    message.value("productName", "--"), realtimeKey(message));
             case "SYNC_STATS" -> controller.syncStats(message.longValue("revenue", 0), message.intValue("users", 0));
-            case "APPROVED" -> controller.onProductApproved(message.value("productName", ""));
-            case "TIME" -> controller.onTimeUpdate(message.value("productName", ""), message.intValue("remainingSeconds", 0));
+            case "APPROVED" -> controller.onProductApproved(realtimeKey(message));
+            case "TIME" -> controller.onTimeUpdate(realtimeKey(message), message.value("productName", ""), message.intValue("remainingSeconds", 0));
             case "REJECT" -> controller.onProductRemoved(removalKey(message));
             case "AUCTION_FINISH" -> controller.onAuctionFinished(
                     message.value("productName", "--"), message.value("winner", "--"), message.value("phone", "--"),
@@ -186,10 +187,11 @@ public class SocketClient {
                     message.value("paymentStatus", "HELD"), message.value("shippingStatus", "WAITING"),
                     message.value("orderStatus", "AWAITING_PAYMENT"));
             case "SELLER_STATS" -> controller.updateSellerStats(message.intValue("active", 0), message.longValue("revenue", 0));
-            case "APPROVED" -> controller.onProductApproved(message.value("productName", ""));
-            case "TIME" -> controller.onTimeUpdate(message.value("productName", ""), message.intValue("remainingSeconds", 0));
+            case "APPROVED" -> controller.onProductApproved(realtimeKey(message));
+            case "TIME" -> controller.onTimeUpdate(realtimeKey(message), message.value("productName", ""), message.intValue("remainingSeconds", 0));
             case "PRICE_UPDATE", "BID_SYNC" -> controller.onPriceUpdated(
-                    message.value("productName", "--"), message.longValue("amount", 0), message.value("bidder", "--"));
+                    message.value("productName", "--"), message.longValue("amount", 0), message.value("bidder", "--"),
+                    realtimeKey(message));
             case "REJECT" -> controller.onProductRemoved(removalKey(message));
             case "ORDER_UPDATE" -> controller.onOrderUpdated(
                     message.value("productName", "--"), message.value("paymentStatus", "HELD"),
@@ -213,11 +215,11 @@ public class SocketClient {
                     message.longValue("bidStep", 1), message.value("seller", "--"), message.value("status", "PENDING_APPROVAL"),
                     message.longValue("buyNowPrice", 0), message.value("categoryId", ""), message.value("categoryName", ""), message.value("description", ""),
                     message.value("condition", ""), message.value("shippingInfo", ""), message.value("buyerNote", ""));
-            case "APPROVED" -> controller.onProductApproved(message.value("productName", ""));
-            case "TIME" -> controller.onTimeUpdate(message.value("productName", ""), message.intValue("remainingSeconds", 0));
+            case "APPROVED" -> controller.onProductApproved(realtimeKey(message));
+            case "TIME" -> controller.onTimeUpdate(realtimeKey(message), message.value("productName", ""), message.intValue("remainingSeconds", 0));
             case "PRICE_UPDATE", "BID_SYNC" -> controller.onPriceUpdated(
                     message.value("productName", "--"), message.longValue("amount", 0), message.value("bidder", "--"),
-                    message.intValue("count", 0));
+                    message.intValue("count", 0), realtimeKey(message));
             case "BALANCE_UPDATE" -> {
                 if (isCurrentUserBalanceUpdate(message)) controller.updateBalanceFromServer(message.longValue("balance", 0));
             }
@@ -251,6 +253,10 @@ public class SocketClient {
     }
 
     private String removalKey(SocketMessage message) {
+        return realtimeKey(message);
+    }
+
+    private String realtimeKey(SocketMessage message) {
         String auctionId = message.value("auctionId", "");
         if (!auctionId.isBlank()) {
             return auctionId;

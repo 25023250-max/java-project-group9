@@ -695,8 +695,12 @@ public class AdminController {
     }
 
     public void onNewBidReceived(String bidder, long amount, String product) {
+        onNewBidReceived(bidder, amount, product, product);
+    }
+
+    public void onNewBidReceived(String bidder, long amount, String product, String productKey) {
         Platform.runLater(() -> {
-            store.recordSocketBid(product, amount, bidder, null);
+            store.recordSocketBid(productKey, amount, bidder, null);
             notificationService.notifyAdmins("Bid mới", bidder + " bid " + ModernUI.money(amount) + " cho " + product,
                     DomainEnums.NotificationType.BID);
             refreshVisible();
@@ -718,8 +722,12 @@ public class AdminController {
     }
 
     public void onTimeUpdate(String name, int remainingSeconds) {
+        onTimeUpdate(name, name, remainingSeconds);
+    }
+
+    public void onTimeUpdate(String key, String name, int remainingSeconds) {
         Platform.runLater(() -> {
-            store.updateRemainingSecondsByProductName(name, remainingSeconds);
+            store.updateRemainingSecondsByProductName(key, remainingSeconds);
             refreshVisible();
         });
     }

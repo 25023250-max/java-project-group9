@@ -1192,8 +1192,14 @@ public class BidderController {
     }
 
     private Auction auctionByProductName(String productName) {
+        String key = productName == null ? "" : productName.trim();
+        Auction byId = store.auctionById(key).orElse(null);
+        if (byId != null) {
+            return byId;
+        }
         return store.products().stream()
-                .filter(product -> product.getName().equalsIgnoreCase(productName))
+                .filter(product -> Objects.equals(product.getId(), key)
+                        || product.getName().equalsIgnoreCase(key))
                 .findFirst()
                 .flatMap(product -> store.auctionByProductId(product.getId()))
                 .orElse(null);
@@ -1416,26 +1422,34 @@ public class BidderController {
     }
 
     public void onTimeUpdate(String name, int remainingSeconds) {
+        onTimeUpdate(name, name, remainingSeconds);
+    }
+
+    public void onTimeUpdate(String key, String name, int remainingSeconds) {
         Platform.runLater(() -> {
             if (remainingSeconds > 0 && remainingSeconds <= 10
-                    && hasParticipatedInProduct(name)
-                    && endingSoonNotified.add(name)) {
+                    && hasParticipatedInProduct(key)
+                    && endingSoonNotified.add(key)) {
                 notificationService.notifyUser(currentUserId(), "Sap ket thuc - " + name,
                         "Cuoc dau gia (san pham " + name
                                 + ") sap ket thuc. Hay kiem tra lai muc gia cua ban.",
                         DomainEnums.NotificationType.BID);
             }
-            store.updateRemainingSecondsByProductName(name, remainingSeconds);
+            store.updateRemainingSecondsByProductName(key, remainingSeconds);
             refreshRealtimeTick();
         });
     }
 
     public void onPriceUpdated(String prod, long price, String bidder, int count) {
+        onPriceUpdated(prod, price, bidder, count, prod);
+    }
+
+    public void onPriceUpdated(String prod, long price, String bidder, int count, String productKey) {
         Platform.runLater(() -> {
-            Auction auctionBefore = auctionByProductName(prod);
+            Auction auctionBefore = auctionByProductName(productKey);
             boolean wasLeading = auctionBefore != null && currentUserId().equals(auctionBefore.getLeadingBidderId());
             boolean currentBidderIsMe = socketBidderOverride(bidder) != null;
-            store.recordSocketBid(prod, price, bidder, socketBidderOverride(bidder));
+            store.recordSocketBid(productKey, price, bidder, socketBidderOverride(bidder));
             if (count > 0 && wasLeading && !currentBidderIsMe) {
                 notificationService.notifyUser(currentUserId(), "Bi vuot gia - " + prod,
                         bidder + " vua dat " + ModernUI.money(price)
