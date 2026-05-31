@@ -118,7 +118,7 @@ Port image server:
 Mở terminal trong thư mục `jars`, sau đó chạy:
 
 ```powershell
-java -jar .\biddingapp-server.jar
+java -jar .\jars\biddingapp-server.jar
 ```
 
 
