@@ -67,7 +67,7 @@ public class RegisterController implements SocketClient.AccountResponseListener 
     public void onRegisterSuccess(String username, String role) {
         Platform.runLater(() -> {
             Launcher.socketClient.setAccountResponseListener(null);
-            showAlert("Dang ky thanh cong", "Tai khoan " + username + " da duoc luu vao MySQL.");
+            showAlert("Dang ky thanh cong", "Tai khoan " + username + " da duoc cap nhat vao he thong.");
             switchToLogin();
         });
     }

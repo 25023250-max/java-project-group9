@@ -139,7 +139,9 @@ public class SocketClient {
                     message.value("productId", ""), message.value("auctionId", ""), message.value("productName", "San pham"),
                     message.value("price", "0"), message.value("remainingSeconds", "0"), message.value("imageUrl", ""),
                     message.booleanValue("approved"), message.longValue("bidStep", 1), message.value("seller", "Nguoi ban"),
-                    message.value("status", "PENDING_APPROVAL"), message.longValue("buyNowPrice", 0));
+                    message.value("status", "PENDING_APPROVAL"), message.longValue("buyNowPrice", 0),
+                    message.value("categoryId", ""), message.value("categoryName", ""), message.value("description", ""),
+                    message.value("condition", ""), message.value("shippingInfo", ""), message.value("buyerNote", ""));
             case "PRICE_UPDATE", "BID_SYNC" -> controller.onNewBidReceived(
                     message.value("bidder", "--"), message.longValue("amount", 0), message.value("productName", "--"));
             case "SYNC_STATS" -> controller.syncStats(message.longValue("revenue", 0), message.intValue("users", 0));
@@ -148,7 +150,14 @@ public class SocketClient {
             case "REJECT" -> controller.onProductRemoved(message.value("productName", ""));
             case "AUCTION_FINISH" -> controller.onAuctionFinished(
                     message.value("productName", "--"), message.value("winner", "--"), message.value("phone", "--"),
-                    message.value("address", "--"), message.longValue("price", 0), message.value("imageUrl", ""));
+                    message.value("address", "--"), message.longValue("price", 0), message.value("imageUrl", ""),
+                    message.value("orderId", ""));
+            case "ORDER_SYNC" -> controller.onOrderSynced(
+                    message.value("orderId", ""), message.value("auctionId", ""), message.value("productName", "--"),
+                    message.value("sellerId", ""), message.value("seller", "--"),
+                    message.value("buyerId", ""), message.value("buyer", "--"), message.longValue("finalPrice", 0),
+                    message.value("paymentStatus", "HELD"), message.value("shippingStatus", "WAITING"),
+                    message.value("orderStatus", "AWAITING_PAYMENT"));
             case "ORDER_UPDATE" -> controller.onOrderUpdated(
                     message.value("productName", "--"), message.value("paymentStatus", "HELD"),
                     message.value("shippingStatus", "WAITING"), message.value("orderStatus", "AWAITING_PAYMENT"));
@@ -164,10 +173,18 @@ public class SocketClient {
                     message.value("price", "0"), message.value("remainingSeconds", "0"), message.value("imageUrl", ""),
                     message.booleanValue("approved"), message.value("startTime", "--:--"), message.value("endTime", "--:--"),
                     message.longValue("bidStep", 1), message.value("seller", "--"), message.value("status", "PENDING_APPROVAL"),
-                    message.longValue("buyNowPrice", 0));
+                    message.longValue("buyNowPrice", 0), message.value("categoryId", ""), message.value("categoryName", ""), message.value("description", ""),
+                    message.value("condition", ""), message.value("shippingInfo", ""), message.value("buyerNote", ""));
             case "AUCTION_FINISH" -> controller.onAuctionFinished(
                     message.value("productName", "--"), message.value("winner", "--"), message.value("phone", "--"),
-                    message.value("address", "--"), message.longValue("price", 0), message.value("imageUrl", ""));
+                    message.value("address", "--"), message.longValue("price", 0), message.value("imageUrl", ""),
+                    message.value("orderId", ""));
+            case "ORDER_SYNC" -> controller.onOrderSynced(
+                    message.value("orderId", ""), message.value("auctionId", ""), message.value("productName", "--"),
+                    message.value("sellerId", ""), message.value("seller", "--"),
+                    message.value("buyerId", ""), message.value("buyer", "--"), message.longValue("finalPrice", 0),
+                    message.value("paymentStatus", "HELD"), message.value("shippingStatus", "WAITING"),
+                    message.value("orderStatus", "AWAITING_PAYMENT"));
             case "SELLER_STATS" -> controller.updateSellerStats(message.intValue("active", 0), message.longValue("revenue", 0));
             case "APPROVED" -> controller.onProductApproved(message.value("productName", ""));
             case "TIME" -> controller.onTimeUpdate(message.value("productName", ""), message.intValue("remainingSeconds", 0));
@@ -191,7 +208,8 @@ public class SocketClient {
                     message.value("price", "0"), message.value("remainingSeconds", "0"), message.value("imageUrl", ""),
                     message.booleanValue("approved"), message.value("startTime", "--:--"), message.value("endTime", "--:--"),
                     message.longValue("bidStep", 1), message.value("seller", "--"), message.value("status", "PENDING_APPROVAL"),
-                    message.longValue("buyNowPrice", 0));
+                    message.longValue("buyNowPrice", 0), message.value("categoryId", ""), message.value("categoryName", ""), message.value("description", ""),
+                    message.value("condition", ""), message.value("shippingInfo", ""), message.value("buyerNote", ""));
             case "APPROVED" -> controller.onProductApproved(message.value("productName", ""));
             case "TIME" -> controller.onTimeUpdate(message.value("productName", ""), message.intValue("remainingSeconds", 0));
             case "PRICE_UPDATE", "BID_SYNC" -> controller.onPriceUpdated(
@@ -202,7 +220,13 @@ public class SocketClient {
             }
             case "AUCTION_FINISH" -> controller.onAuctionFinished(
                     message.value("productName", "--"), message.value("winner", "--"), message.longValue("price", 0),
-                    message.value("imageUrl", ""));
+                    message.value("imageUrl", ""), message.value("orderId", ""));
+            case "ORDER_SYNC" -> controller.onOrderSynced(
+                    message.value("orderId", ""), message.value("auctionId", ""), message.value("productName", "--"),
+                    message.value("sellerId", ""), message.value("seller", "--"),
+                    message.value("buyerId", ""), message.value("buyer", "--"), message.longValue("finalPrice", 0),
+                    message.value("paymentStatus", "HELD"), message.value("shippingStatus", "WAITING"),
+                    message.value("orderStatus", "AWAITING_PAYMENT"));
             case "VICTORY" -> controller.onVictory(
                     message.value("productName", "--"), message.longValue("price", 0),
                     message.value("imageUrl", ""), message.value("winner", ""));

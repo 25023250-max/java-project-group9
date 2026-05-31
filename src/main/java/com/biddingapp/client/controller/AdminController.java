@@ -689,10 +689,13 @@ public class AdminController {
 
     public void onNewProductAdded(String productId, String auctionId, String name, String price, String time,
                                   String image, boolean approved,
-                                  long bidStep, String seller, String status, long buyNowPrice) {
+                                  long bidStep, String seller, String status, long buyNowPrice,
+                                  String categoryId, String categoryName, String description, String condition,
+                                  String shippingInfo, String buyerNote) {
         Platform.runLater(() -> {
             store.upsertSocketAuction(productId, auctionId, name, parseLong(price), parseInt(time), image,
-                    approved, bidStep, seller, status, buyNowPrice);
+                    approved, bidStep, seller, status, buyNowPrice, categoryId, categoryName, description, condition,
+                    shippingInfo, buyerNote);
             notificationService.notifyAdmins("Sản phẩm mới từ server", name + " của " + seller,
                     DomainEnums.NotificationType.PRODUCT);
             refreshVisible();
@@ -736,7 +739,8 @@ public class AdminController {
         });
     }
 
-    public void onAuctionFinished(String prodName, String winner, String phone, String address, long amount, String img) {
+    public void onAuctionFinished(String prodName, String winner, String phone, String address, long amount, String img,
+                                  String orderId) {
         Platform.runLater(() -> {
             if (hasNoWinner(winner)) {
                 store.recordAuctionNoSale(prodName);
@@ -746,7 +750,7 @@ public class AdminController {
                 refreshVisible();
                 return;
             }
-            store.recordAuctionFinished(prodName, winner, phone, address, amount);
+            store.recordAuctionFinished(prodName, winner, phone, address, amount, orderId);
             notificationService.notifyAdmins("Phiên đã kết thúc",
                     prodName + " có người thắng " + winner + " với giá " + ModernUI.money(amount),
                     DomainEnums.NotificationType.AUCTION);
@@ -757,6 +761,18 @@ public class AdminController {
     public void onOrderUpdated(String productName, String paymentStatus, String shippingStatus, String orderStatus) {
         Platform.runLater(() -> {
             store.updateOrderStatusByProductName(productName,
+                    parseEnum(DomainEnums.PaymentStatus.class, paymentStatus, DomainEnums.PaymentStatus.HELD),
+                    parseEnum(DomainEnums.ShippingStatus.class, shippingStatus, DomainEnums.ShippingStatus.WAITING),
+                    parseEnum(DomainEnums.OrderStatus.class, orderStatus, DomainEnums.OrderStatus.AWAITING_PAYMENT));
+            refreshVisible();
+        });
+    }
+
+    public void onOrderSynced(String orderId, String auctionId, String productName, String sellerId, String seller,
+                              String buyerId, String buyer, long finalPrice, String paymentStatus,
+                              String shippingStatus, String orderStatus) {
+        Platform.runLater(() -> {
+            store.upsertSocketOrder(orderId, auctionId, productName, sellerId, seller, buyerId, buyer, finalPrice,
                     parseEnum(DomainEnums.PaymentStatus.class, paymentStatus, DomainEnums.PaymentStatus.HELD),
                     parseEnum(DomainEnums.ShippingStatus.class, shippingStatus, DomainEnums.ShippingStatus.WAITING),
                     parseEnum(DomainEnums.OrderStatus.class, orderStatus, DomainEnums.OrderStatus.AWAITING_PAYMENT));

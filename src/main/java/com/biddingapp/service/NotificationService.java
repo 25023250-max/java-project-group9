@@ -1,7 +1,5 @@
 package com.biddingapp.service;
 
-import com.biddingapp.database.DatabaseSettings;
-import com.biddingapp.database.DatabaseStore;
 import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Notification;
@@ -17,9 +15,6 @@ public class NotificationService {
         Notification notification = new Notification(store.nextId("nt"), userId, title, content, type,
                 false, LocalDateTime.now());
         store.notifications().add(0, notification);
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().notifications().insert(notification);
-        }
     }
 
     public void notifyAdmins(String title, String content, DomainEnums.NotificationType type) {

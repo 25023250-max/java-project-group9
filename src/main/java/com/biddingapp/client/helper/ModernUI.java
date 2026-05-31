@@ -312,6 +312,11 @@ public final class ModernUI {
                 return imageView;
             }
 
+            if (source.startsWith("http://") || source.startsWith("https://")) {
+                imageView.setImage(new Image(source, width, height, true, true, true));
+                return imageView;
+            }
+
             File file = new File(source);
             if (file.exists()) {
                 imageView.setImage(new Image(file.toURI().toString(), width, height, true, true));
@@ -416,6 +421,7 @@ public final class ModernUI {
     public static ScrollPane scroll(Node content) {
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
+        scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scrollPane.setPadding(Insets.EMPTY);
         return scrollPane;

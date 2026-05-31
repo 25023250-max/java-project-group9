@@ -15,7 +15,6 @@ import com.biddingapp.service.AuctionService;
 import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.service.DomainMapper;
 import com.biddingapp.service.NotificationService;
-import com.biddingapp.service.OrderService;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -63,7 +62,6 @@ public class SellerController {
 
     private final ClientStateStore store = ClientStateStore.getInstance();
     private final AuctionService auctionService = new AuctionService();
-    private final OrderService orderService = new OrderService();
     private final NotificationService notificationService = new NotificationService();
 
     private final Button btnDashboard = new Button("Tổng quan");
@@ -152,15 +150,17 @@ public class SellerController {
         LineChart<String, Number> revenueChart = new LineChart<>(ModernUI.categoryAxis(), ModernUI.numberAxis());
         revenueChart.setLegendVisible(true);
         revenueChart.setAnimated(false);
-        revenueChart.getData().add(ModernUI.series("Doanh thu", 0, 0, 0, 0, 0, 0));
+        revenueChart.setPrefHeight(260);
+        revenueChart.getData().add(priceByAuctionSeries(sellerAuctions));
 
         BarChart<String, Number> bidChart = new BarChart<>(ModernUI.categoryAxis(), ModernUI.numberAxis());
         bidChart.setLegendVisible(true);
         bidChart.setAnimated(false);
-        bidChart.getData().add(ModernUI.series("Lượt bid", 0, 0, 0, 0, 0, 0));
+        bidChart.setPrefHeight(260);
+        bidChart.getData().add(bidsByAuctionSeries(sellerAuctions));
 
-        HBox charts = new HBox(14, ModernUI.section("Doanh thu theo tháng", revenueChart),
-                ModernUI.section("Lưu lượng bid", bidChart));
+        HBox charts = new HBox(14, ModernUI.section("Giá hiện tại theo phiên", revenueChart),
+                ModernUI.section("Lượt bid theo phiên", bidChart));
         HBox.setHgrow(charts.getChildren().get(0), Priority.ALWAYS);
         HBox.setHgrow(charts.getChildren().get(1), Priority.ALWAYS);
 
@@ -405,17 +405,11 @@ public class SellerController {
         Button ship = ModernUI.primaryButton("Xác nhận đã giao hàng");
         ship.setDisable(order.getPaymentStatus() != DomainEnums.PaymentStatus.PAID);
         ship.setOnAction(event -> {
-            runAction(() -> orderService.markShipping(order.getId()));
-            broadcastOrderUpdate(order);
-            refreshOrderTable();
-            updateOrderDetail(order);
+            requestOrderAction(order, "SHIP");
         });
         Button report = ModernUI.dangerButton("Báo cáo vấn đề");
         report.setOnAction(event -> {
-            orderService.dispute(order.getId(), "Người bán báo cáo người mua chậm thanh toán: " + order.getId());
-            broadcastOrderUpdate(order);
-            refreshOrderTable();
-            updateOrderDetail(order);
+            requestOrderAction(order, "DISPUTE");
         });
 
         orderDetail.getChildren().addAll(title,
@@ -462,6 +456,8 @@ public class SellerController {
                 .distinct()
                 .toList());
 
+        Label chartLabel = new Label("Biểu đồ bid của sản phẩm");
+        chartLabel.getStyleClass().add("section-title");
         productDetail.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new Label("Sản phẩm: " + product.getName()),
                 new Label("Mô tả: " + product.getDescription()),
@@ -475,16 +471,17 @@ public class SellerController {
                 new Label("Trạng thái: " + ModernUI.statusText(auction.getStatus())),
                 new Label("Bắt đầu: " + ModernUI.dateTime(auction.getStartTime())),
                 new Label("Kết thúc: " + ModernUI.dateTime(auction.getEndTime())),
+                chartLabel, bidTrendChart(auction),
                 new Label("Lịch sử bid"), bidHistory);
     }
 
-    private void broadcastOrderUpdate(Order order) {
-        if (Launcher.socketClient != null) {
-            Launcher.socketClient.sendCommand("ORDER_UPDATE", "orderId", order.getId(),
-                    "paymentStatus", order.getPaymentStatus().name(),
-                    "shippingStatus", order.getShippingStatus().name(),
-                    "orderStatus", order.getOrderStatus().name());
+    private void requestOrderAction(Order order, String action) {
+        if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+            showError("Chua ket noi server dau gia.");
+            return;
         }
+        Launcher.socketClient.sendCommand("ORDER_ACTION", "orderId", order.getId(), "action", action);
+        showInfo("Da gui yeu cau", "May chu dang xu ly don hang.");
     }
 
     private void submitProduct() {
@@ -503,7 +500,7 @@ public class SellerController {
             boolean sent = Launcher.socketClient.sendCommand("POST_PRODUCT", "productName", productName,
                     "price", startPrice, "bidStep", minStep, "durationMinutes", durationMinutes,
                     "imageUrl", selectedImageToken, "buyNowPrice", buyNow == null ? "" : buyNow,
-                    "categoryId", category.getId(), "description", txtDescription.getText(),
+                    "categoryId", category.getId(), "categoryName", category.getName(), "description", txtDescription.getText(),
                     "condition", cbCondition.getValue(), "shippingInfo", txtShipping.getText(),
                     "buyerNote", txtBuyerNote.getText());
             if (!sent) {
@@ -592,7 +589,9 @@ public class SellerController {
     private void refreshVisibleTables() {
         auctionService.refreshAuctionStatuses();
         if (dashboardVisible) {
+            double scroll = currentScrollValue();
             showDashboard();
+            restoreScrollValue(scroll);
             return;
         }
         if (myProductsTable != null) {
@@ -845,6 +844,89 @@ public class SellerController {
         return product == null ? "--" : product.getImage();
     }
 
+    private XYChart.Series<String, Number> priceByAuctionSeries(List<Auction> auctions) {
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("Giá hiện tại");
+        List<Auction> visibleAuctions = auctions.stream()
+                .filter(auction -> auction.getStatus() == DomainEnums.AuctionStatus.ACTIVE
+                        || auction.getStatus() == DomainEnums.AuctionStatus.APPROVED
+                        || auction.getStatus() == DomainEnums.AuctionStatus.AWAITING_PAYMENT)
+                .sorted(Comparator.comparingLong((Auction auction) -> store.bidCount(auction.getId())).reversed())
+                .limit(8)
+                .toList();
+        if (visibleAuctions.isEmpty()) {
+            series.getData().add(new XYChart.Data<>("Chưa có phiên", 0));
+            return series;
+        }
+        visibleAuctions.forEach(auction ->
+                series.getData().add(new XYChart.Data<>(shortChartLabel(productName(auction)), auction.getCurrentPrice())));
+        return series;
+    }
+
+    private XYChart.Series<String, Number> bidsByAuctionSeries(List<Auction> auctions) {
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("Lượt bid");
+        List<Auction> visibleAuctions = auctions.stream()
+                .filter(auction -> auction.getStatus() == DomainEnums.AuctionStatus.ACTIVE
+                        || auction.getStatus() == DomainEnums.AuctionStatus.APPROVED
+                        || auction.getStatus() == DomainEnums.AuctionStatus.AWAITING_PAYMENT)
+                .sorted(Comparator.comparingLong((Auction auction) -> store.bidCount(auction.getId())).reversed())
+                .limit(8)
+                .toList();
+        if (visibleAuctions.isEmpty()) {
+            series.getData().add(new XYChart.Data<>("Chưa có phiên", 0));
+            return series;
+        }
+        visibleAuctions.forEach(auction ->
+                series.getData().add(new XYChart.Data<>(shortChartLabel(productName(auction)), store.bidCount(auction.getId()))));
+        return series;
+    }
+
+    private LineChart<String, Number> bidTrendChart(Auction auction) {
+        LineChart<String, Number> chart = new LineChart<>(ModernUI.categoryAxis(), ModernUI.numberAxis());
+        chart.setAnimated(false);
+        chart.setLegendVisible(false);
+        chart.setCreateSymbols(true);
+        chart.setPrefHeight(220);
+        chart.setMinHeight(200);
+
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("Giá bid");
+        series.getData().add(new XYChart.Data<>("Mở đầu", auction.getStartPrice()));
+        List<Bid> auctionBids = store.bids().stream()
+                .filter(bid -> bid.getAuctionId().equals(auction.getId()))
+                .sorted(Comparator.comparing(Bid::getCreatedAt))
+                .toList();
+        for (int i = 0; i < auctionBids.size(); i++) {
+            Bid bid = auctionBids.get(i);
+            series.getData().add(new XYChart.Data<>("#" + (i + 1), bid.getAmount()));
+        }
+        if (auctionBids.isEmpty()) {
+            series.getData().add(new XYChart.Data<>("Hiện tại", auction.getCurrentPrice()));
+        }
+        chart.getData().add(series);
+        return chart;
+    }
+
+    private String shortChartLabel(String value) {
+        if (value == null || value.isBlank()) {
+            return "--";
+        }
+        return value.length() <= 16 ? value : value.substring(0, 13) + "...";
+    }
+
+    private double currentScrollValue() {
+        return root.getCenter() instanceof ScrollPane scrollPane ? scrollPane.getVvalue() : 0;
+    }
+
+    private void restoreScrollValue(double value) {
+        Platform.runLater(() -> {
+            if (root.getCenter() instanceof ScrollPane scrollPane) {
+                scrollPane.setVvalue(value);
+            }
+        });
+    }
+
     private String actionText(Auction auction) {
         return switch (auction.getStatus()) {
             case PENDING_APPROVAL -> "Xem / Sửa / Hủy";
@@ -908,7 +990,8 @@ public class SellerController {
         alert.showAndWait();
     }
 
-    public void onAuctionFinished(String prodName, String winner, String phone, String address, long amount, String img) {
+    public void onAuctionFinished(String prodName, String winner, String phone, String address, long amount, String img,
+                                  String orderId) {
         Platform.runLater(() -> {
             if (hasNoWinner(winner)) {
                 store.recordAuctionNoSale(prodName);
@@ -918,7 +1001,7 @@ public class SellerController {
                 refreshVisibleTables();
                 return;
             }
-            store.recordAuctionFinished(prodName, winner, phone, address, amount);
+            store.recordAuctionFinished(prodName, winner, phone, address, amount, orderId);
             notificationService.notifyUser(currentUserId(), "Phiên đã kết thúc",
                     prodName + " có người thắng " + winner + " với giá " + ModernUI.money(amount),
                     DomainEnums.NotificationType.AUCTION);
@@ -929,10 +1012,12 @@ public class SellerController {
     public void onProductAdded(String productId, String auctionId, String name, String price, String time,
                                String imagePath, boolean approved,
                                String startTime, String endTime, long bidStep, String seller, String status,
-                               long buyNowPrice) {
+                               long buyNowPrice, String categoryId, String categoryName, String description, String condition,
+                               String shippingInfo, String buyerNote) {
         Platform.runLater(() -> {
             store.upsertSocketAuction(productId, auctionId, name, parseMoneySafe(price), (int) parseMoneySafe(time), imagePath,
-                    approved, bidStep, seller, status, buyNowPrice);
+                    approved, bidStep, seller, status, buyNowPrice, categoryId, categoryName, description, condition,
+                    shippingInfo, buyerNote);
             refreshVisibleTables();
         });
     }
@@ -947,6 +1032,18 @@ public class SellerController {
     public void onOrderUpdated(String productName, String paymentStatus, String shippingStatus, String orderStatus) {
         Platform.runLater(() -> {
             store.updateOrderStatusByProductName(productName,
+                    parseEnum(DomainEnums.PaymentStatus.class, paymentStatus, DomainEnums.PaymentStatus.HELD),
+                    parseEnum(DomainEnums.ShippingStatus.class, shippingStatus, DomainEnums.ShippingStatus.WAITING),
+                    parseEnum(DomainEnums.OrderStatus.class, orderStatus, DomainEnums.OrderStatus.AWAITING_PAYMENT));
+            refreshVisibleTables();
+        });
+    }
+
+    public void onOrderSynced(String orderId, String auctionId, String productName, String sellerId, String seller,
+                              String buyerId, String buyer, long finalPrice, String paymentStatus,
+                              String shippingStatus, String orderStatus) {
+        Platform.runLater(() -> {
+            store.upsertSocketOrder(orderId, auctionId, productName, sellerId, seller, buyerId, buyer, finalPrice,
                     parseEnum(DomainEnums.PaymentStatus.class, paymentStatus, DomainEnums.PaymentStatus.HELD),
                     parseEnum(DomainEnums.ShippingStatus.class, shippingStatus, DomainEnums.ShippingStatus.WAITING),
                     parseEnum(DomainEnums.OrderStatus.class, orderStatus, DomainEnums.OrderStatus.AWAITING_PAYMENT));

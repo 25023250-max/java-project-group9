@@ -189,7 +189,8 @@ public final class ClientStateStore {
     public synchronized Auction upsertSocketAuction(String productId, String auctionId, String name, long price,
                                                     int remainingSeconds, String image,
                                                     boolean approved, long minStep, String sellerName, String statusText,
-                                                    long buyNowPrice) {
+                                                    long buyNowPrice, String categoryId, String categoryName, String description,
+                                                    String condition, String shippingInfo, String buyerNote) {
         String cleanName = name == null ? "San pham" : name.trim();
         User seller = findOrCreateUserByName(sellerName, DomainEnums.Role.SELLER);
         Optional<com.biddingapp.model.Product> existingProduct = products.stream()
@@ -216,6 +217,12 @@ public final class ClientStateStore {
             products.add(0, product);
         }
         product.setBuyNowPrice(buyNowPrice > 0 ? buyNowPrice : null);
+        product.setCategoryId(categoryId == null || categoryId.isBlank() ? defaultCategoryId() : categoryId);
+        ensureSocketCategory(product.getCategoryId(), categoryName);
+        product.setDescription(description);
+        product.setCondition(condition);
+        product.setShippingInfo(shippingInfo);
+        product.setBuyerNote(buyerNote);
 
         Auction auction = auctionByProductId(product.getId()).orElse(null);
         LocalDateTime endTime = remainingSeconds > 0 ? now.plusSeconds(remainingSeconds) : now;
@@ -238,6 +245,14 @@ public final class ClientStateStore {
             auction.setStatus(auctionStatus);
         }
         return auction;
+    }
+
+    private void ensureSocketCategory(String categoryId, String categoryName) {
+        if (categoryId == null || categoryId.isBlank() || categoryName == null || categoryName.isBlank()
+                || categoryById(categoryId).isPresent()) {
+            return;
+        }
+        categories.add(new Category(categoryId, categoryName, "Danh muc dong bo tu may chu", LocalDateTime.now()));
     }
 
     public synchronized void updateRemainingSecondsByProductName(String name, int remainingSeconds) {
@@ -306,6 +321,15 @@ public final class ClientStateStore {
 
     public synchronized Optional<Order> recordAuctionFinished(String productName, String winnerName,
                                                               String winnerPhone, String winnerAddress, long amount) {
+        return recordAuctionFinished(productName, winnerName, winnerPhone, winnerAddress, amount, null);
+    }
+
+    public synchronized Optional<Order> recordAuctionFinished(String productName, String winnerName,
+                                                              String winnerPhone, String winnerAddress, long amount,
+                                                              String orderId) {
+        if ("Khong co ai".equalsIgnoreCase(winnerName)) {
+            return Optional.empty();
+        }
         if (winnerName == null || winnerName.isBlank() || winnerName.equalsIgnoreCase("Không có ai")) {
             return Optional.empty();
         }
@@ -337,8 +361,13 @@ public final class ClientStateStore {
         product.setStatus(DomainEnums.ProductStatus.ENDED);
 
         Order order = orderByAuctionId(auction.getId()).orElse(null);
+        if (order != null && orderId != null && !orderId.isBlank() && !order.getId().equals(orderId)) {
+            orders.remove(order);
+            order = null;
+        }
         if (order == null) {
-            order = new Order(nextId("o"), auction.getId(), product.getSellerId(), winner.getId(),
+            order = new Order(orderId == null || orderId.isBlank() ? nextId("o") : orderId,
+                    auction.getId(), product.getSellerId(), winner.getId(),
                     auction.getCurrentPrice(), DomainEnums.PaymentStatus.HELD, DomainEnums.ShippingStatus.WAITING,
                     DomainEnums.OrderStatus.AWAITING_PAYMENT, LocalDateTime.now());
             orders.add(order);
@@ -348,6 +377,42 @@ public final class ClientStateStore {
             order.setFinalPrice(auction.getCurrentPrice());
         }
         return Optional.of(order);
+    }
+
+    public synchronized Order upsertSocketOrder(String orderId, String auctionId, String productName,
+                                                String sellerId, String sellerName, String buyerId, String buyerName,
+                                                long finalPrice, DomainEnums.PaymentStatus paymentStatus,
+                                                DomainEnums.ShippingStatus shippingStatus,
+                                                DomainEnums.OrderStatus orderStatus) {
+        User seller = ensureSocketUser(sellerId, sellerName, DomainEnums.Role.SELLER);
+        User buyer = ensureSocketUser(buyerId, buyerName, DomainEnums.Role.BIDDER);
+        Order order = orders.stream().filter(item -> item.getId().equals(orderId)).findFirst().orElse(null);
+        if (order == null) {
+            orders.removeIf(item -> item.getAuctionId().equals(auctionId));
+            order = new Order(orderId, auctionId, seller.getId(), buyer.getId(), finalPrice,
+                    paymentStatus, shippingStatus, orderStatus, LocalDateTime.now());
+            orders.add(order);
+        } else {
+            order.setSellerId(seller.getId());
+            order.setBuyerId(buyer.getId());
+            order.setFinalPrice(finalPrice);
+            order.setPaymentStatus(paymentStatus);
+            order.setShippingStatus(shippingStatus);
+            order.setOrderStatus(orderStatus);
+        }
+        updateOrderStatusByProductName(productName, paymentStatus, shippingStatus, orderStatus);
+        return order;
+    }
+
+    private User ensureSocketUser(String userId, String username, DomainEnums.Role role) {
+        User existing = userById(userId).orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+        User created = new User(userId, username, username, username + "@client.local", "", "--", "--",
+                role, DomainEnums.UserStatus.ACTIVE, LocalDateTime.now());
+        users.add(created);
+        return created;
     }
 
     public synchronized void updateOrderStatusByProductName(String productName,

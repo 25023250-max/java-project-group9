@@ -8,6 +8,7 @@ import com.biddingapp.common.security.PasswordHasher;
 import com.biddingapp.common.network.SocketMessage;
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.Bid;
+import com.biddingapp.model.Category;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Order;
 import com.biddingapp.model.Product;
@@ -15,6 +16,7 @@ import com.biddingapp.model.User;
 import com.biddingapp.model.Wallet;
 import com.biddingapp.model.WalletTransaction;
 import com.biddingapp.server.service.AuctionRecovery;
+import com.biddingapp.server.service.ProxyBidCalculator;
 import com.biddingapp.server.persistence.AuctionSessionRepository;
 
 import java.io.BufferedReader;
@@ -195,7 +197,7 @@ public class AuctionServer {
                 "price", product.price, "imageUrl", product.imagePath, "winner", winner));
         broadcast(SocketMessage.of("AUCTION_FINISH", "auctionId", product.auctionId, "productName", product.name,
                 "winner", winner, "phone", winnerDetails.phone, "address", winnerDetails.address,
-                "price", product.price, "imageUrl", product.imagePath));
+                "price", product.price, "imageUrl", product.imagePath, "orderId", winnerDetails.orderId));
     }
 
     private static void broadcast(String message) {
@@ -250,7 +252,8 @@ public class AuctionServer {
             case "AUCTION_FINISH" -> SocketMessage.of("AUCTION_FINISH",
                     "auctionId", product == null ? "" : product.auctionId, "productName", value(parts, 1, ""),
                     "winner", value(parts, 2, "--"), "phone", value(parts, 3, "--"),
-                    "address", value(parts, 4, "--"), "price", value(parts, 5, "0"), "imageUrl", value(parts, 6, ""));
+                    "address", value(parts, 4, "--"), "price", value(parts, 5, "0"), "imageUrl", value(parts, 6, ""),
+                    "orderId", value(parts, 7, ""));
             case "VICTORY" -> SocketMessage.of("VICTORY", "productName", value(parts, 1, ""),
                     "price", value(parts, 2, "0"), "imageUrl", value(parts, 3, ""), "winner", value(parts, 4, "--"));
             case "BALANCE_UPDATE" -> SocketMessage.of("BALANCE_UPDATE", "username", value(parts, 1, ""),
@@ -300,6 +303,19 @@ public class AuctionServer {
                 .orElse("");
     }
 
+    private static SocketMessage orderMessage(String type, Order order) {
+        DatabaseStore db = DatabaseStore.getInstance();
+        Auction auction = db.auctions().findById(order.getAuctionId()).orElseThrow();
+        Product product = db.products().findById(auction.getProductId()).orElseThrow();
+        User seller = db.users().findById(order.getSellerId()).orElseThrow();
+        User buyer = db.users().findById(order.getBuyerId()).orElseThrow();
+        return SocketMessage.of(type, "orderId", order.getId(), "auctionId", auction.getId(),
+                "productName", product.getName(), "sellerId", seller.getId(), "seller", seller.getUsername(),
+                "buyerId", buyer.getId(), "buyer", buyer.getUsername(), "finalPrice", order.getFinalPrice(),
+                "paymentStatus", order.getPaymentStatus().name(), "shippingStatus", order.getShippingStatus().name(),
+                "orderStatus", order.getOrderStatus().name());
+    }
+
     private static String value(String[] values, int index, String fallback) {
         return index >= 0 && index < values.length && values[index] != null && !values[index].isBlank()
                 ? values[index]
@@ -317,6 +333,12 @@ public class AuctionServer {
         int remainingSeconds;
         long bidStep;
         long buyNowPrice;
+        String categoryId;
+        String categoryName;
+        String description;
+        String condition;
+        String shippingInfo;
+        String buyerNote;
         boolean isApproved;
         String status = "PENDING";
         String startTime = "--:--";
@@ -337,13 +359,16 @@ public class AuctionServer {
             return SocketMessage.of("ADD", "productId", productId, "auctionId", auctionId,
                     "productName", name, "price", price, "remainingSeconds", remainingSeconds,
                     "imageUrl", imagePath, "approved", isApproved, "startTime", startTime, "endTime", endTime,
-                    "bidStep", bidStep, "seller", seller, "status", status, "buyNowPrice", buyNowPrice);
+                    "bidStep", bidStep, "seller", seller, "status", status, "buyNowPrice", buyNowPrice,
+                    "categoryId", categoryId, "categoryName", categoryName, "description", description, "condition", condition,
+                    "shippingInfo", shippingInfo, "buyerNote", buyerNote);
         }
     }
 
     private static class WinnerDetails {
         String phone = "--";
         String address = "--";
+        String orderId = "";
     }
 
     private static ServerProduct toServerProduct(Product product, Auction auction, String sellerName) {
@@ -363,6 +388,14 @@ public class AuctionServer {
         serverProduct.productId = product.getId();
         serverProduct.auctionId = auction.getId();
         serverProduct.sellerId = product.getSellerId();
+        serverProduct.categoryId = product.getCategoryId();
+        serverProduct.categoryName = DatabaseStore.getInstance().categories().findById(product.getCategoryId())
+                .map(Category::getName)
+                .orElse("");
+        serverProduct.description = product.getDescription();
+        serverProduct.condition = product.getCondition();
+        serverProduct.shippingInfo = product.getShippingInfo();
+        serverProduct.buyerNote = product.getBuyerNote();
         serverProduct.isApproved = auction.getStatus() != DomainEnums.AuctionStatus.PENDING_APPROVAL
                 && auction.getStatus() != DomainEnums.AuctionStatus.DRAFT;
         serverProduct.status = auction.getStatus().name();
@@ -418,6 +451,7 @@ public class AuctionServer {
                     order.setFinalPrice(auction.getCurrentPrice());
                 }
                 db.orders().save(order);
+                details.orderId = order.getId();
             }
             db.products().save(product);
             db.auctions().save(auction);
@@ -446,15 +480,22 @@ public class AuctionServer {
 
     private static ServerProduct persistPostedProduct(String sellerName, String name, long price, long bidStep,
                                                       int durationSeconds, String image, long buyNowPrice,
-                                                      String categoryId, String description, String condition,
+                                                      String categoryId, String categoryName, String description, String condition,
                                                       String shippingInfo, String buyerNote) {
         DatabaseStore db = DatabaseStore.getInstance();
         User seller = db.users().findByUsername(sellerName)
                 .orElseThrow(() -> new IllegalStateException("Khong tim thay tai khoan seller " + sellerName));
-        String resolvedCategoryId = db.categories().findById(categoryId)
-                .or(() -> db.categories().findAll().stream().findFirst())
-                .orElseThrow(() -> new IllegalStateException("Chua co danh muc san pham trong MySQL"))
-                .getId();
+        Category category = db.categories().findById(categoryId)
+                .or(() -> db.categories().findAll().stream()
+                        .filter(item -> item.getName().equalsIgnoreCase(categoryName))
+                        .findFirst())
+                .orElseGet(() -> {
+                    Category created = new Category(categoryId == null || categoryId.isBlank() ? nextId("c") : categoryId,
+                            blankFallback(categoryName, "Danh muc khac"), "Danh muc do seller tao", LocalDateTime.now());
+                    db.categories().save(created);
+                    return created;
+                });
+        String resolvedCategoryId = category.getId();
 
         Product product = db.products().findAll().stream()
                 .filter(item -> item.getSellerId().equals(seller.getId()))
@@ -630,6 +671,79 @@ public class AuctionServer {
         db.products().save(product);
     }
 
+    private static Order persistOrderAction(String actorName, String orderId, String actionText) {
+        DatabaseStore db = DatabaseStore.getInstance();
+        User actor = db.users().findByUsername(actorName).orElseThrow();
+        Order order = db.orders().findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Khong tim thay don hang " + orderId));
+        Auction auction = db.auctions().findById(order.getAuctionId()).orElseThrow();
+        Product product = db.products().findById(auction.getProductId()).orElseThrow();
+        boolean buyerAction = actor.getId().equals(order.getBuyerId());
+        boolean sellerAction = actor.getId().equals(order.getSellerId());
+        if (!buyerAction && !sellerAction) {
+            throw new IllegalArgumentException("Tai khoan khong thuoc don hang nay");
+        }
+
+        switch (actionText.toUpperCase(Locale.ROOT)) {
+            case "PAY" -> {
+                if (!buyerAction || order.getOrderStatus() != DomainEnums.OrderStatus.AWAITING_PAYMENT) {
+                    throw new IllegalArgumentException("Don hang khong o trang thai cho thanh toan");
+                }
+                updateWalletForOrder(db, order.getBuyerId(), -order.getFinalPrice(),
+                        DomainEnums.WalletTransactionType.WIN_PAYMENT, "Thanh toan don " + order.getId());
+                order.setPaymentStatus(DomainEnums.PaymentStatus.PAID);
+                order.setOrderStatus(DomainEnums.OrderStatus.PAID);
+            }
+            case "SHIP" -> {
+                if (!sellerAction || order.getPaymentStatus() != DomainEnums.PaymentStatus.PAID) {
+                    throw new IllegalArgumentException("Can thanh toan truoc khi giao hang");
+                }
+                order.setShippingStatus(DomainEnums.ShippingStatus.SHIPPING);
+                order.setOrderStatus(DomainEnums.OrderStatus.SHIPPING);
+            }
+            case "RECEIVED" -> {
+                if (!buyerAction || order.getPaymentStatus() != DomainEnums.PaymentStatus.PAID) {
+                    throw new IllegalArgumentException("Don hang chua duoc thanh toan");
+                }
+                order.setShippingStatus(DomainEnums.ShippingStatus.RECEIVED);
+                order.setOrderStatus(DomainEnums.OrderStatus.COMPLETED);
+                auction.setStatus(DomainEnums.AuctionStatus.COMPLETED);
+                product.setStatus(DomainEnums.ProductStatus.SOLD);
+            }
+            case "CANCEL" -> {
+                if (!buyerAction || order.getOrderStatus() == DomainEnums.OrderStatus.COMPLETED
+                        || order.getOrderStatus() == DomainEnums.OrderStatus.CANCELLED) {
+                    throw new IllegalArgumentException("Khong the huy don hang nay");
+                }
+                if (order.getPaymentStatus() == DomainEnums.PaymentStatus.PAID) {
+                    updateWalletForOrder(db, order.getBuyerId(), order.getFinalPrice(),
+                            DomainEnums.WalletTransactionType.ORDER_REFUND, "Hoan tien don " + order.getId());
+                    order.setPaymentStatus(DomainEnums.PaymentStatus.REFUNDED);
+                }
+                order.setShippingStatus(DomainEnums.ShippingStatus.WAITING);
+                order.setOrderStatus(DomainEnums.OrderStatus.CANCELLED);
+                auction.setStatus(DomainEnums.AuctionStatus.CANCELLED);
+                product.setStatus(DomainEnums.ProductStatus.CANCELLED);
+            }
+            case "DISPUTE" -> {
+                order.setOrderStatus(DomainEnums.OrderStatus.DISPUTED);
+                auction.setStatus(DomainEnums.AuctionStatus.DISPUTED);
+                product.setStatus(DomainEnums.ProductStatus.DISPUTED);
+            }
+            default -> throw new IllegalArgumentException("Hanh dong don hang khong hop le");
+        }
+        db.orders().save(order);
+        db.auctions().save(auction);
+        db.products().save(product);
+        return order;
+    }
+
+    private static long balanceForUsername(String username) {
+        DatabaseStore db = DatabaseStore.getInstance();
+        User user = db.users().findByUsername(username).orElseThrow();
+        return db.wallets().findByUserId(user.getId()).map(Wallet::getBalance).orElse(0L);
+    }
+
     private static void updateWalletForOrder(DatabaseStore db, String userId, long delta,
                                              DomainEnums.WalletTransactionType type, String description) {
         Wallet wallet = db.wallets().findByUserId(userId).orElseThrow();
@@ -785,6 +899,19 @@ public class AuctionServer {
                         }
                     }
                 }
+                case "ORDER_ACTION" -> {
+                    if (requireRole(DomainEnums.Role.SELLER, DomainEnums.Role.BIDDER) && parts.length >= 3) {
+                        try {
+                            Order order = persistOrderAction(clientName, parts[1], parts[2]);
+                            long balance = balanceForUsername(clientName);
+                            userBalances.put(clientName, balance);
+                            send(out, SocketMessage.of("BALANCE_UPDATE", "username", clientName, "balance", balance));
+                            broadcast(orderMessage("ORDER_UPDATE", order));
+                        } catch (RuntimeException e) {
+                            send(out, "ERROR;Khong cap nhat duoc don hang: " + rootCauseMessage(e));
+                        }
+                    }
+                }
                 default -> send(out, "ERROR;Lenh khong hop le: " + command);
             }
         }
@@ -901,8 +1028,8 @@ public class AuctionServer {
             ServerProduct product;
             try {
                 product = persistPostedProduct(clientName, name, price, step, minutes * 60, image, buyNow,
-                        value(parts, 7, ""), value(parts, 8, ""), value(parts, 9, ""),
-                        value(parts, 10, ""), value(parts, 11, ""));
+                        value(parts, 7, ""), value(parts, 8, ""), value(parts, 9, ""), value(parts, 10, ""),
+                        value(parts, 11, ""), value(parts, 12, ""));
                 synchronized (inventory) {
                     inventory.removeIf(item -> item.name.equalsIgnoreCase(name.trim())
                             && item.seller.equalsIgnoreCase(clientName) && !item.isApproved);
@@ -1056,87 +1183,17 @@ public class AuctionServer {
 
         private void runAutoBids(ServerProduct target) {
             String time = new SimpleDateFormat("HH:mm").format(new Date());
-            String productKey = target.auctionId;
-
             Map<String, Long> limits;
             synchronized (autoBidLimits) {
-                Map<String, Long> raw = autoBidLimits.get(productKey);
+                Map<String, Long> raw = autoBidLimits.get(target.auctionId);
                 if (raw == null || raw.isEmpty()) return;
                 limits = new HashMap<>(raw);
             }
 
             long currentPrice = parseLong(target.price, 0);
-            long nextAmount = currentPrice + target.bidStep;
             String currentLeader = lastBidders.getOrDefault(target.auctionId, "");
-
-            Map<String, Long> candidates = new HashMap<>();
-            for (Map.Entry<String, Long> entry : limits.entrySet()) {
-                String bidder = entry.getKey();
-                long effectiveLimit = Math.min(entry.getValue(), userBalances.getOrDefault(bidder, 0L));
-                if (!bidder.equalsIgnoreCase(currentLeader) && effectiveLimit < nextAmount) {
-                    continue;
-                }
-                candidates.put(bidder, effectiveLimit);
-            }
-
-            if (!currentLeader.isBlank()) {
-                candidates.merge(currentLeader, currentPrice, Math::max);
-            }
-
-            String winner = null;
-            long winnerLimit = -1;
-            String runnerUp = null;
-            long runnerUpLimit = -1;
-            for (Map.Entry<String, Long> entry : candidates.entrySet()) {
-                String bidder = entry.getKey();
-                long limit = entry.getValue();
-                if (isBetterProxyCandidate(bidder, limit, winner, winnerLimit, currentLeader)) {
-                    runnerUp = winner;
-                    runnerUpLimit = winnerLimit;
-                    winner = bidder;
-                    winnerLimit = limit;
-                } else if (isBetterProxyCandidate(bidder, limit, runnerUp, runnerUpLimit, currentLeader)) {
-                    runnerUp = bidder;
-                    runnerUpLimit = limit;
-                }
-            }
-
-            if (winner == null || !limits.containsKey(winner)) {
-                return;
-            }
-
-            long winPrice = runnerUp == null
-                    ? nextAmount
-                    : Math.min(winnerLimit, runnerUpLimit + target.bidStep);
-
-            if (!winner.equalsIgnoreCase(currentLeader)) {
-                if (winnerLimit < nextAmount) {
-                    return;
-                }
-                winPrice = Math.max(winPrice, nextAmount);
-            }
-
-            if (winPrice <= currentPrice || winPrice > winnerLimit) {
-                return;
-            }
-
-            placeServerBid(target, winner, winPrice, time, true);
-        }
-
-        private boolean isBetterProxyCandidate(String bidder, long limit, String currentBest,
-                                               long currentBestLimit, String currentLeader) {
-            if (currentBest == null) {
-                return true;
-            }
-            if (limit != currentBestLimit) {
-                return limit > currentBestLimit;
-            }
-            boolean bidderIsLeader = bidder.equalsIgnoreCase(currentLeader);
-            boolean bestIsLeader = currentBest.equalsIgnoreCase(currentLeader);
-            if (bidderIsLeader != bestIsLeader) {
-                return bidderIsLeader;
-            }
-            return bidder.compareToIgnoreCase(currentBest) < 0;
+            ProxyBidCalculator.nextBid(currentPrice, target.bidStep, currentLeader, limits, userBalances)
+                    .ifPresent(decision -> placeServerBid(target, decision.bidder(), decision.amount(), time, true));
         }
 
         private void handleApprove(String[] parts) {
@@ -1221,6 +1278,22 @@ public class AuctionServer {
                     send(out, bid.toSyncMsg());
                 }
             }
+            sendOrdersToThisClient();
+        }
+
+        private void sendOrdersToThisClient() {
+            DatabaseStore db = DatabaseStore.getInstance();
+            User currentUser = db.users().findByUsername(clientName).orElse(null);
+            if (currentUser == null) {
+                return;
+            }
+            for (Order order : db.orders().findAll()) {
+                if (authenticatedRole == DomainEnums.Role.ADMIN
+                        || currentUser.getId().equals(order.getSellerId())
+                        || currentUser.getId().equals(order.getBuyerId())) {
+                    send(out, orderMessage("ORDER_SYNC", order));
+                }
+            }
         }
 
         private String[] commandParts(SocketMessage message) {
@@ -1231,9 +1304,9 @@ public class AuctionServer {
                 case "POST_PRODUCT" -> new String[] {"POST_PRODUCT", message.value("productName", "San pham"),
                         message.value("price", "0"), message.value("bidStep", "1"), message.value("durationMinutes", "1"),
                         message.value("imageUrl", ""), message.value("buyNowPrice", "0"),
-                        message.value("categoryId", ""), message.value("description", ""),
-                        message.value("condition", ""), message.value("shippingInfo", ""),
-                        message.value("buyerNote", "")};
+                        message.value("categoryId", ""), message.value("categoryName", ""),
+                        message.value("description", ""), message.value("condition", ""),
+                        message.value("shippingInfo", ""), message.value("buyerNote", "")};
                 case "BID_REQUEST" -> new String[] {"BID_REQUEST", message.value("auctionId", ""),
                         message.value("amount", "0")};
                 case "AUTO_BID" -> new String[] {"AUTO_BID", message.value("auctionId", ""),
@@ -1243,6 +1316,8 @@ public class AuctionServer {
                 case "ORDER_UPDATE" -> new String[] {"ORDER_UPDATE", productNameByOrderId(message.value("orderId", "")),
                         message.value("paymentStatus", "HELD"), message.value("shippingStatus", "WAITING"),
                         message.value("orderStatus", "AWAITING_PAYMENT")};
+                case "ORDER_ACTION" -> new String[] {"ORDER_ACTION", message.value("orderId", ""),
+                        message.value("action", "")};
                 case "RELOAD", "USER" -> new String[] {message.type()};
                 default -> new String[] {message.type()};
             };
