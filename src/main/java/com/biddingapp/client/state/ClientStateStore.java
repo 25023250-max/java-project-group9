@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -126,27 +127,27 @@ public final class ClientStateStore {
     public ObservableList<AdminLog> adminLogs() { return adminLogs; }
 
     public Optional<User> userById(String id) {
-        return users.stream().filter(user -> user.getId().equals(id)).findFirst();
+        return users.stream().filter(user -> Objects.equals(user.getId(), id)).findFirst();
     }
 
     public Optional<Category> categoryById(String id) {
-        return categories.stream().filter(category -> category.getId().equals(id)).findFirst();
+        return categories.stream().filter(category -> Objects.equals(category.getId(), id)).findFirst();
     }
 
     public Optional<com.biddingapp.model.Product> productById(String id) {
-        return products.stream().filter(product -> product.getId().equals(id)).findFirst();
+        return products.stream().filter(product -> Objects.equals(product.getId(), id)).findFirst();
     }
 
     public Optional<Auction> auctionById(String id) {
-        return auctions.stream().filter(auction -> auction.getId().equals(id)).findFirst();
+        return auctions.stream().filter(auction -> Objects.equals(auction.getId(), id)).findFirst();
     }
 
     public Optional<Auction> auctionByProductId(String productId) {
-        return auctions.stream().filter(auction -> auction.getProductId().equals(productId)).findFirst();
+        return auctions.stream().filter(auction -> Objects.equals(auction.getProductId(), productId)).findFirst();
     }
 
     public Optional<Wallet> walletByUserId(String userId) {
-        return wallets.stream().filter(wallet -> wallet.getUserId().equals(userId)).findFirst();
+        return wallets.stream().filter(wallet -> Objects.equals(wallet.getUserId(), userId)).findFirst();
     }
 
     public synchronized void ensureAuthenticatedUser(String userId, String username, String roleText) {
@@ -174,16 +175,16 @@ public final class ClientStateStore {
 
     public Optional<Bid> highestBid(String auctionId) {
         return bids.stream()
-                .filter(bid -> bid.getAuctionId().equals(auctionId))
+                .filter(bid -> Objects.equals(bid.getAuctionId(), auctionId))
                 .max(Comparator.comparingLong(Bid::getAmount));
     }
 
     public Optional<Order> orderByAuctionId(String auctionId) {
-        return orders.stream().filter(order -> order.getAuctionId().equals(auctionId)).findFirst();
+        return orders.stream().filter(order -> Objects.equals(order.getAuctionId(), auctionId)).findFirst();
     }
 
     public long bidCount(String auctionId) {
-        return bids.stream().filter(bid -> bid.getAuctionId().equals(auctionId)).count();
+        return bids.stream().filter(bid -> Objects.equals(bid.getAuctionId(), auctionId)).count();
     }
 
     public synchronized Auction upsertSocketAuction(String productId, String auctionId, String name, long price,
@@ -195,7 +196,7 @@ public final class ClientStateStore {
         User seller = findOrCreateUserByName(sellerName, DomainEnums.Role.SELLER);
         Optional<com.biddingapp.model.Product> existingProduct = products.stream()
                 .filter(product -> productId != null && !productId.isBlank()
-                        ? product.getId().equals(productId)
+                        ? Objects.equals(product.getId(), productId)
                         : product.getName().trim().equalsIgnoreCase(cleanName))
                 .findFirst();
         LocalDateTime now = LocalDateTime.now();
@@ -289,16 +290,16 @@ public final class ClientStateStore {
         String key = name == null ? "" : name.trim();
         products.stream()
                 .filter(product -> product.getName().equalsIgnoreCase(key)
-                        || auctionByProductId(product.getId()).map(auction -> auction.getId().equals(key)).orElse(false))
+                        || auctionByProductId(product.getId()).map(auction -> Objects.equals(auction.getId(), key)).orElse(false))
                 .findFirst()
                 .ifPresent(product -> {
                     List<String> auctionIds = auctions.stream()
-                            .filter(auction -> auction.getProductId().equals(product.getId()))
+                            .filter(auction -> Objects.equals(auction.getProductId(), product.getId()))
                             .map(Auction::getId)
                             .toList();
                     bids.removeIf(bid -> auctionIds.contains(bid.getAuctionId()));
                     orders.removeIf(order -> auctionIds.contains(order.getAuctionId()));
-                    auctions.removeIf(auction -> auction.getProductId().equals(product.getId()));
+                    auctions.removeIf(auction -> Objects.equals(auction.getProductId(), product.getId()));
                     products.remove(product);
                 });
     }
@@ -313,11 +314,13 @@ public final class ClientStateStore {
                 .findFirst()
                 .flatMap(product -> auctionByProductId(product.getId()))
                 .ifPresent(auction -> {
-                    com.biddingapp.model.Product product = productById(auction.getProductId()).orElseThrow();
+                    com.biddingapp.model.Product product = productById(auction.getProductId()).orElse(null);
                     auction.setWinnerId(null);
                     auction.setLeadingBidderId(null);
                     auction.setStatus(DomainEnums.AuctionStatus.ENDED);
-                    product.setStatus(DomainEnums.ProductStatus.UNSOLD);
+                    if (product != null) {
+                        product.setStatus(DomainEnums.ProductStatus.UNSOLD);
+                    }
                 });
     }
 
@@ -363,7 +366,7 @@ public final class ClientStateStore {
         product.setStatus(DomainEnums.ProductStatus.ENDED);
 
         Order order = orderByAuctionId(auction.getId()).orElse(null);
-        if (order != null && orderId != null && !orderId.isBlank() && !order.getId().equals(orderId)) {
+        if (order != null && orderId != null && !orderId.isBlank() && !Objects.equals(order.getId(), orderId)) {
             orders.remove(order);
             order = null;
         }
@@ -388,9 +391,9 @@ public final class ClientStateStore {
                                                 DomainEnums.OrderStatus orderStatus) {
         User seller = ensureSocketUser(sellerId, sellerName, DomainEnums.Role.SELLER);
         User buyer = ensureSocketUser(buyerId, buyerName, DomainEnums.Role.BIDDER);
-        Order order = orders.stream().filter(item -> item.getId().equals(orderId)).findFirst().orElse(null);
+        Order order = orders.stream().filter(item -> Objects.equals(item.getId(), orderId)).findFirst().orElse(null);
         if (order == null) {
-            orders.removeIf(item -> item.getAuctionId().equals(auctionId));
+            orders.removeIf(item -> Objects.equals(item.getAuctionId(), auctionId));
             order = new Order(orderId, auctionId, seller.getId(), buyer.getId(), finalPrice,
                     paymentStatus, shippingStatus, orderStatus, LocalDateTime.now());
             orders.add(order);
@@ -468,8 +471,8 @@ public final class ClientStateStore {
         auction.setLeadingBidderId(bidder.getId());
 
         Optional<Bid> existing = bids.stream()
-                .filter(bid -> bid.getAuctionId().equals(auction.getId()))
-                .filter(bid -> bid.getBidderId().equals(bidder.getId()))
+                .filter(bid -> Objects.equals(bid.getAuctionId(), auction.getId()))
+                .filter(bid -> Objects.equals(bid.getBidderId(), bidder.getId()))
                 .filter(bid -> bid.getAmount() == amount)
                 .findFirst();
         if (existing.isPresent()) {
