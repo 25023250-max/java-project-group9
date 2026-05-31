@@ -118,21 +118,22 @@ Port image server:
 Mở terminal trong thư mục `jars`, sau đó chạy:
 
 ```powershell
-java -jar .\biddingapp-server.jar
+java -jar .\jars\biddingapp-server.jar
 ```
 
-Nếu MySQL root có mật khẩu:
 
-```powershell
-java "-Dbiddingapp.db.password=MAT_KHAU_MYSQL" -jar .\biddingapp-server.jar
-```
-
-### Chạy client trên máy khác
+### Chạy client
 
 Mở terminal trong thư mục chứa file `biddingapp-client.jar`, sau đó chạy:
+- Với Windows PowerShell:
 
 ```powershell
-java "-Dbiddingapp.server.host=26.52.25.220" "-Dbiddingapp.server.port=1234" -jar .\biddingapp-client.jar
+java "-Dbiddingapp.server.host=26.52.25.220" "-Dbiddingapp.server.port=1234" -jar .\jars\biddingapp-client.jar
+```
+- Với Linux/MacOS:
+
+```bash
+java "-Dbiddingapp.server.host=26.52.25.220" "-Dbiddingapp.server.port=1234" -jar ./jars/biddingapp-client.jar
 ```
 
 Lưu ý:
