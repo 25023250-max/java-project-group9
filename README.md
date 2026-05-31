@@ -42,13 +42,99 @@ java-project-group9/
 |-- database/
 |   |-- schema.sql
 |   `-- migrations/
-|-- docs/
 |-- jars/
 |   |-- biddingapp-client.jar
 |   `-- biddingapp-server.jar
 |-- src/
 |   |-- main/
+|   |   |-- java/
+|   |   |   |-- module-info.java
+|   |   |   `-- com/biddingapp/
+|   |   |       |-- client/
+|   |   |       |   |-- App.java
+|   |   |       |   |-- MainClient.java
+|   |   |       |   |-- SocketClient.java
+|   |   |       |   |-- ImageUploadClient.java
+|   |   |       |   |-- controller/
+|   |   |       |   |   |-- AdminController.java
+|   |   |       |   |   |-- BidderController.java
+|   |   |       |   |   |-- SellerController.java
+|   |   |       |   |   |-- LoginController.java
+|   |   |       |   |   `-- RegisterController.java
+|   |   |       |   |-- helper/
+|   |   |       |   |   `-- ModernUI.java
+|   |   |       |   |-- state/
+|   |   |       |   |   `-- ClientStateStore.java
+|   |   |       |   |-- view/
+|   |   |       |   |   |-- Launcher.java
+|   |   |       |   |   |-- HelloApplication.java
+|   |   |       |   |   |-- LoginUI.java
+|   |   |       |   |   `-- RegisterUI.java
+|   |   |       |   `-- viewmodel/
+|   |   |       |       `-- ProductTableItem.java
+|   |   |       |-- common/
+|   |   |       |   |-- NetworkConfig.java
+|   |   |       |   |-- network/
+|   |   |       |   |   `-- SocketMessage.java
+|   |   |       |   |-- security/
+|   |   |       |   |   |-- AccountValidation.java
+|   |   |       |   |   `-- PasswordHasher.java
+|   |   |       |   `-- domain/
+|   |   |       |       |-- account/
+|   |   |       |       |-- auction/
+|   |   |       |       `-- product/
+|   |   |       |-- database/
+|   |   |       |   |-- DatabaseConnection.java
+|   |   |       |   |-- DatabaseSettings.java
+|   |   |       |   |-- DatabaseStore.java
+|   |   |       |   `-- dao/
+|   |   |       |       |-- UserDao.java
+|   |   |       |       |-- ProductDao.java
+|   |   |       |       |-- AuctionModelDao.java
+|   |   |       |       |-- BidDao.java
+|   |   |       |       |-- OrderDao.java
+|   |   |       |       |-- WalletDao.java
+|   |   |       |       `-- WalletTransactionDao.java
+|   |   |       |-- model/
+|   |   |       |   |-- User.java
+|   |   |       |   |-- Product.java
+|   |   |       |   |-- Auction.java
+|   |   |       |   |-- Bid.java
+|   |   |       |   |-- Order.java
+|   |   |       |   |-- Wallet.java
+|   |   |       |   `-- WalletTransaction.java
+|   |   |       |-- server/
+|   |   |       |   |-- AuctionServer.java
+|   |   |       |   |-- ImageHttpServer.java
+|   |   |       |   |-- controller/
+|   |   |       |   |-- dao/
+|   |   |       |   |-- persistence/
+|   |   |       |   `-- service/
+|   |   |       `-- service/
+|   |   |           |-- AuctionService.java
+|   |   |           |-- WalletService.java
+|   |   |           |-- OrderService.java
+|   |   |           |-- NotificationService.java
+|   |   |           `-- DomainMapper.java
+|   |   `-- resources/
+|   |       |-- com/biddingapp/client/view/
+|   |       |   |-- Admin-View.fxml
+|   |       |   |-- Bidder-View.fxml
+|   |       |   |-- Seller-View.fxml
+|   |       |   |-- Login-View.fxml
+|   |       |   |-- Register-View.fxml
+|   |       |   `-- auction-pro.css
+|   |       `-- sounds/
+|   |           |-- bid.mp3
+|   |           `-- win.mp3
 |   `-- test/
+|       `-- java/
+|           |-- AccountSecurityTest.java
+|           |-- AuctionRecoveryTest.java
+|           |-- AuctionSessionRepositoryTest.java
+|           |-- BiddingServiceTest.java
+|           |-- ProxyBidCalculatorTest.java
+|           `-- SocketMessageTest.java
 |-- pom.xml
 |-- README.md
 |-- mvnw
