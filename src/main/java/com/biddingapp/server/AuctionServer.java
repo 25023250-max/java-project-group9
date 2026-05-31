@@ -780,6 +780,8 @@ public class AuctionServer {
         wallet.setBalance(wallet.getBalance() + delta);
         if (type == DomainEnums.WalletTransactionType.WIN_PAYMENT) {
             wallet.setTotalSpent(wallet.getTotalSpent() - delta);
+        } else if (type == DomainEnums.WalletTransactionType.ORDER_REFUND && delta > 0) {
+            wallet.setTotalSpent(Math.max(0, wallet.getTotalSpent() - delta));
         } else if (type == DomainEnums.WalletTransactionType.DEPOSIT && delta > 0) {
             wallet.setTotalDeposit(wallet.getTotalDeposit() + delta);
         }
@@ -940,6 +942,12 @@ public class AuctionServer {
                                         order.getFinalPrice(), "Thanh toan don " + order.getId());
                                 broadcastBalanceForUserId(order.getSellerId(), DomainEnums.WalletTransactionType.DEPOSIT,
                                         order.getFinalPrice(), "Nhan thanh toan don " + order.getId());
+                            } else if ("CANCEL".equalsIgnoreCase(parts[2])
+                                    && order.getPaymentStatus() == DomainEnums.PaymentStatus.REFUNDED) {
+                                broadcastBalanceForUserId(order.getBuyerId(), DomainEnums.WalletTransactionType.ORDER_REFUND,
+                                        order.getFinalPrice(), "Hoan tien don " + order.getId());
+                                broadcastBalanceForUserId(order.getSellerId(), DomainEnums.WalletTransactionType.ORDER_REFUND,
+                                        order.getFinalPrice(), "Hoan tien cho buyer don " + order.getId());
                             } else {
                                 broadcastBalanceForUserId(order.getBuyerId());
                                 broadcastBalanceForUserId(order.getSellerId());

@@ -1411,6 +1411,7 @@ public class BidderController {
                         case DEPOSIT -> wallet.setTotalDeposit(wallet.getTotalDeposit() + transactionAmount);
                         case WITHDRAW -> wallet.setTotalWithdraw(wallet.getTotalWithdraw() + transactionAmount);
                         case WIN_PAYMENT -> wallet.setTotalSpent(wallet.getTotalSpent() + transactionAmount);
+                        case ORDER_REFUND -> wallet.setTotalSpent(Math.max(0, wallet.getTotalSpent() - transactionAmount));
                         default -> {
                         }
                     }
