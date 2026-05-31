@@ -14,7 +14,7 @@ import com.biddingapp.model.User;
 import com.biddingapp.model.Wallet;
 import com.biddingapp.model.WalletTransaction;
 import com.biddingapp.service.AuctionService;
-import com.biddingapp.service.DemoDataStore;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.service.DomainMapper;
 import com.biddingapp.service.NotificationService;
 import com.biddingapp.service.OrderService;
@@ -57,7 +57,7 @@ import java.util.stream.Collectors;
 public class BidderController {
     @FXML private BorderPane root;
 
-    private final DemoDataStore store = DemoDataStore.getInstance();
+    private final ClientStateStore store = ClientStateStore.getInstance();
     private final AuctionService auctionService = new AuctionService();
     private final WalletService walletService = new WalletService();
     private final OrderService orderService = new OrderService();
@@ -548,16 +548,13 @@ public class BidderController {
     private void placeBid(Auction auction) {
         try {
             long amount = Long.parseLong(txtBidAmount.getText().replaceAll("[^0-9]", ""));
-            auctionService.placeBid(currentUserId(), auction.getId(), amount);
-            if (Launcher.socketClient != null) {
-                Launcher.socketClient.send("BID_REQUEST;" + productName(auction) + ";" + amount);
+            if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+                throw new IllegalStateException("Chua ket noi server dau gia.");
             }
+            Launcher.socketClient.sendCommand("BID_REQUEST", "auctionId", auction.getId(), "amount", amount);
             txtBidAmount.clear();
             selectedAuctionId = auction.getId();
-            refreshMarket();
-            updateAuctionDetail(auction);
-            showInfo("Dang dan dau - " + productName(auction),
-                    "Ban dang dan dau cuoc dau gia (san pham " + productName(auction) + ").");
+            showInfo("Da gui yeu cau", "May chu dang xu ly gia dat cho " + productName(auction) + ".");
         } catch (Exception ex) {
             showError(ex.getMessage());
         }
@@ -577,7 +574,7 @@ public class BidderController {
             if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
                 throw new IllegalStateException("Chua ket noi server dau gia.");
             }
-            Launcher.socketClient.send("AUTO_BID;" + productName(auction) + ";" + maxAmount);
+            Launcher.socketClient.sendCommand("AUTO_BID", "auctionId", auction.getId(), "maxAmount", maxAmount);
         } catch (Exception ex) {
             showError(ex.getMessage());
         }
@@ -591,13 +588,12 @@ public class BidderController {
         }
         try {
             long amount = product.getBuyNowPrice();
-            auctionService.placeBid(currentUserId(), auction.getId(), amount);
-            if (Launcher.socketClient != null) {
-                Launcher.socketClient.send("BID_REQUEST;" + productName(auction) + ";" + amount);
+            if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+                throw new IllegalStateException("Chua ket noi server dau gia.");
             }
+            Launcher.socketClient.sendCommand("BID_REQUEST", "auctionId", auction.getId(), "amount", amount);
             selectedAuctionId = auction.getId();
-            showInfo("Mua ngay", "Ban da mua ngay " + productName(auction) + " voi gia " + ModernUI.money(amount));
-            showWins();
+            showInfo("Da gui yeu cau", "May chu dang xu ly mua ngay " + productName(auction) + ".");
         } catch (Exception ex) {
             showError(ex.getMessage());
         }
@@ -605,10 +601,10 @@ public class BidderController {
 
     private void broadcastOrderUpdate(Order order) {
         if (Launcher.socketClient != null) {
-            Launcher.socketClient.send("ORDER_UPDATE;" + orderProductName(order) + ";"
-                    + order.getPaymentStatus().name() + ";"
-                    + order.getShippingStatus().name() + ";"
-                    + order.getOrderStatus().name());
+            Launcher.socketClient.sendCommand("ORDER_UPDATE", "orderId", order.getId(),
+                    "paymentStatus", order.getPaymentStatus().name(),
+                    "shippingStatus", order.getShippingStatus().name(),
+                    "orderStatus", order.getOrderStatus().name());
         }
     }
 
@@ -801,7 +797,7 @@ public class BidderController {
 
     private void requestServerReload() {
         if (Launcher.socketClient != null && Launcher.socketClient.isConnected()) {
-            Launcher.socketClient.send("RELOAD");
+            Launcher.socketClient.sendCommand("RELOAD");
         }
     }
 
@@ -909,12 +905,11 @@ public class BidderController {
         dialog.showAndWait().ifPresent(value -> {
             try {
                 String clean = value.replaceAll("[^0-9]", "");
-                walletService.deposit(currentUserId(), Long.parseLong(clean));
-                if (Launcher.socketClient != null) {
-                    Launcher.socketClient.send("DEPOSIT_REQUEST;" + clean);
+                if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+                    throw new IllegalStateException("Chua ket noi server dau gia.");
                 }
-                showWallet();
-                showInfo("Thành công", "Đã nạp tiền vào ví.");
+                Launcher.socketClient.sendCommand("DEPOSIT_REQUEST", "amount", clean);
+                showInfo("Đã gửi yêu cầu", "Máy chủ đang xử lý giao dịch nạp tiền.");
             } catch (Exception ex) {
                 showError(ex.getMessage());
             }
@@ -928,9 +923,12 @@ public class BidderController {
         dialog.setContentText("Số tiền VND:");
         dialog.showAndWait().ifPresent(value -> {
             try {
-                walletService.withdraw(currentUserId(), Long.parseLong(value.replaceAll("[^0-9]", "")));
-                showWallet();
-                showInfo("Thành công", "Đã rút tiền khỏi ví.");
+                String clean = value.replaceAll("[^0-9]", "");
+                if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+                    throw new IllegalStateException("Chua ket noi server dau gia.");
+                }
+                Launcher.socketClient.sendCommand("WITHDRAW_REQUEST", "amount", clean);
+                showInfo("Đã gửi yêu cầu", "Máy chủ đang xử lý giao dịch rút tiền.");
             } catch (Exception ex) {
                 showError(ex.getMessage());
             }
@@ -1125,11 +1123,13 @@ public class BidderController {
         });
     }
 
-    public void onProductAdded(String name, String price, String time, String imagePath, boolean approved,
+    public void onProductAdded(String productId, String auctionId, String name, String price, String time,
+                               String imagePath, boolean approved,
                                String startTime, String endTime, long bidStep, String seller, String status,
                                long buyNowPrice) {
         Platform.runLater(() -> {
-            store.upsertSocketAuction(name, parseLong(price), (int) parseLong(time), imagePath, approved, bidStep, seller, status, buyNowPrice);
+            store.upsertSocketAuction(productId, auctionId, name, parseLong(price), (int) parseLong(time), imagePath,
+                    approved, bidStep, seller, status, buyNowPrice);
             if (marketTable != null) {
                 refreshMarket();
             } else {

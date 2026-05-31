@@ -34,13 +34,13 @@ public class LoginController implements SocketClient.AccountResponseListener {
         }
 
         if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
-            showAlert("Loi ket noi", "Khong ket noi duoc server. Vui long chay AuctionSever truoc.");
+            showAlert("Loi ket noi", "Khong ket noi duoc server. Vui long chay AuctionServer truoc.");
             return;
         }
 
         btnLogin.setDisable(true);
         Launcher.socketClient.setAccountResponseListener(this);
-        if (!Launcher.socketClient.sendCommand("LOGIN", username, password)) {
+        if (!Launcher.socketClient.sendCommand("LOGIN", "username", username, "password", password)) {
             btnLogin.setDisable(false);
             showAlert("Loi ket noi", "Khong gui duoc yeu cau dang nhap.");
         }
@@ -97,7 +97,7 @@ public class LoginController implements SocketClient.AccountResponseListener {
             Object controller = loader.getController();
             if (Launcher.socketClient != null) {
                 Launcher.socketClient.setController(controller);
-                Launcher.socketClient.send("RELOAD");
+                Launcher.socketClient.sendCommand("RELOAD");
             }
 
             Stage stage = (Stage) btnLogin.getScene().getWindow();

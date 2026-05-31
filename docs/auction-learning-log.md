@@ -1,5 +1,8 @@
 # Auction Learning Log
 
+> Lưu ý: các mục bên dưới ghi lại kiến trúc cũ. Runtime hiện tại dùng
+> `com.biddingapp.server.AuctionServer`, JSON socket và `ClientStateStore`.
+
 File này dùng để lưu tiến độ học hệ thống đấu giá theo từng buổi. Mỗi lần học xong một phần, mình sẽ cập nhật lại:
 
 - Phần đã học

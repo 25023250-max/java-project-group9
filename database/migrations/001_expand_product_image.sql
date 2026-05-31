@@ -1,3 +1,3 @@
-USE biddingapp;
+USE duanlon;
 
 ALTER TABLE products MODIFY COLUMN image MEDIUMTEXT;

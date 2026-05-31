@@ -1,7 +1,6 @@
 package com.biddingapp.service;
 
-import com.biddingapp.database.DatabaseSettings;
-import com.biddingapp.database.DatabaseStore;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Wallet;
 import com.biddingapp.model.WalletTransaction;
@@ -9,7 +8,7 @@ import com.biddingapp.model.WalletTransaction;
 import java.time.LocalDateTime;
 
 public class WalletService {
-    private final DemoDataStore store = DemoDataStore.getInstance();
+    private final ClientStateStore store = ClientStateStore.getInstance();
 
     public synchronized void deposit(String userId, long amount) {
         if (amount <= 0) {
@@ -81,14 +80,9 @@ public class WalletService {
         WalletTransaction transaction = new WalletTransaction(store.nextId("tx"), userId, type, amount,
                 description, LocalDateTime.now());
         store.walletTransactions().add(transaction);
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().walletTransactions().insert(transaction);
-        }
     }
 
     private void persistWallet(Wallet wallet) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().wallets().save(wallet);
-        }
+        // Wallet writes are owned by the socket server.
     }
 }

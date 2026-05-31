@@ -1,7 +1,6 @@
 package com.biddingapp.service;
 
-import com.biddingapp.database.DatabaseSettings;
-import com.biddingapp.database.DatabaseStore;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Order;
@@ -11,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 public class OrderService {
-    private final DemoDataStore store = DemoDataStore.getInstance();
+    private final ClientStateStore store = ClientStateStore.getInstance();
     private final WalletService walletService = new WalletService();
     private final NotificationService notificationService = new NotificationService();
 
@@ -141,20 +140,14 @@ public class OrderService {
     }
 
     private void persistOrder(Order order) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().orders().save(order);
-        }
+        // Order writes are owned by the socket server.
     }
 
     private void persistProduct(Product product) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().products().save(product);
-        }
+        // Product writes are owned by the socket server.
     }
 
     private void persistAuction(Auction auction) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().auctions().save(auction);
-        }
+        // Auction writes are owned by the socket server.
     }
 }

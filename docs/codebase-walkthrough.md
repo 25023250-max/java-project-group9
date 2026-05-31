@@ -1,5 +1,9 @@
 # Hướng Dẫn Đọc Hiểu Code Bidding App
 
+> Lưu ý: tài liệu học tập này mô tả kiến trúc cũ trước refactor. Runtime hiện tại
+> dùng `com.biddingapp.server.AuctionServer`, JSON socket và
+> `com.biddingapp.client.state.ClientStateStore`.
+
 Tài liệu này tổng hợp cách đọc hiểu dự án theo **luồng chạy thực tế**. Mục tiêu là giúp bạn biết nên đọc file nào trước, file đó làm gì, dữ liệu đi qua đâu, và khi người dùng thao tác trên giao diện thì code chạy như thế nào.
 
 ## 1. Bức Tranh Tổng Quan
@@ -236,7 +240,7 @@ MySQL:
 Sau khi đăng ký, kiểm tra MySQL:
 
 ```sql
-USE biddingapp;
+USE duanlon;
 
 SELECT id, username, full_name, email, password, role, status
 FROM users
@@ -636,7 +640,7 @@ SOURCE D:/JavaProjects/biddingapp/database/schema.sql;
 Nếu đã tạo schema cũ, xóa và tạo lại:
 
 ```sql
-DROP DATABASE IF EXISTS biddingapp;
+DROP DATABASE IF EXISTS duanlon;
 SOURCE D:/JavaProjects/biddingapp/database/schema.sql;
 ```
 

@@ -1,6 +1,7 @@
 package com.biddingapp.client.controller;
 
 import com.biddingapp.client.helper.ModernUI;
+import com.biddingapp.client.ImageUploadClient;
 import com.biddingapp.client.view.Launcher;
 
 import com.biddingapp.model.Auction;
@@ -11,7 +12,7 @@ import com.biddingapp.model.Notification;
 import com.biddingapp.model.Order;
 import com.biddingapp.model.User;
 import com.biddingapp.service.AuctionService;
-import com.biddingapp.service.DemoDataStore;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.service.DomainMapper;
 import com.biddingapp.service.NotificationService;
 import com.biddingapp.service.OrderService;
@@ -50,11 +51,9 @@ import javafx.util.Duration;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -62,7 +61,7 @@ import java.util.Objects;
 public class SellerController {
     @FXML private BorderPane root;
 
-    private final DemoDataStore store = DemoDataStore.getInstance();
+    private final ClientStateStore store = ClientStateStore.getInstance();
     private final AuctionService auctionService = new AuctionService();
     private final OrderService orderService = new OrderService();
     private final NotificationService notificationService = new NotificationService();
@@ -481,10 +480,10 @@ public class SellerController {
 
     private void broadcastOrderUpdate(Order order) {
         if (Launcher.socketClient != null) {
-            Launcher.socketClient.send("ORDER_UPDATE;" + orderProductName(order) + ";"
-                    + order.getPaymentStatus().name() + ";"
-                    + order.getShippingStatus().name() + ";"
-                    + order.getOrderStatus().name());
+            Launcher.socketClient.sendCommand("ORDER_UPDATE", "orderId", order.getId(),
+                    "paymentStatus", order.getPaymentStatus().name(),
+                    "shippingStatus", order.getShippingStatus().name(),
+                    "orderStatus", order.getOrderStatus().name());
         }
     }
 
@@ -500,13 +499,13 @@ public class SellerController {
             if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
                 throw new IllegalStateException("Chua ket noi duoc may chu dau gia. Hay kiem tra IP server va port 1234.");
             }
-            auctionService.createProductAndAuction(currentUserId(), category, productName,
-                    txtDescription.getText(), cbCondition.getValue(), startPrice, minStep, buyNow, start, end,
-                    selectedImageToken, txtShipping.getText(), txtBuyerNote.getText());
             long durationMinutes = Math.max(java.time.Duration.between(start, end).toMinutes(), 1);
-            boolean sent = Launcher.socketClient.send("POST_PRODUCT;" + productName + ";" + startPrice + ";" +
-                    minStep + ";" + durationMinutes + ";" + selectedImageToken + ";"
-                    + (buyNow == null ? "" : buyNow));
+            boolean sent = Launcher.socketClient.sendCommand("POST_PRODUCT", "productName", productName,
+                    "price", startPrice, "bidStep", minStep, "durationMinutes", durationMinutes,
+                    "imageUrl", selectedImageToken, "buyNowPrice", buyNow == null ? "" : buyNow,
+                    "categoryId", category.getId(), "description", txtDescription.getText(),
+                    "condition", cbCondition.getValue(), "shippingInfo", txtShipping.getText(),
+                    "buyerNote", txtBuyerNote.getText());
             if (!sent) {
                 throw new IllegalStateException("Khong gui duoc san pham len may chu dau gia.");
             }
@@ -552,8 +551,11 @@ public class SellerController {
         File file = chooser.showOpenDialog(root.getScene().getWindow());
         if (file != null) {
             try {
-                selectedImageToken = imageToken(file);
-            } catch (IOException e) {
+                selectedImageToken = ImageUploadClient.upload(file);
+            } catch (IOException | InterruptedException e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
                 showError("Khong doc duoc anh san pham: " + e.getMessage());
                 return;
             }
@@ -564,26 +566,6 @@ public class SellerController {
                 imagePreview.setImage(null);
             }
         }
-    }
-
-    private String imageToken(File file) throws IOException {
-        String mimeType = Files.probeContentType(file.toPath());
-        if (mimeType == null || !mimeType.startsWith("image/")) {
-            mimeType = mimeTypeFromName(file.getName());
-        }
-        String encoded = Base64.getEncoder().encodeToString(Files.readAllBytes(file.toPath()));
-        return "image-data:" + mimeType + ":" + encoded;
-    }
-
-    private String mimeTypeFromName(String fileName) {
-        String lower = fileName == null ? "" : fileName.toLowerCase();
-        if (lower.endsWith(".png")) {
-            return "image/png";
-        }
-        if (lower.endsWith(".gif")) {
-            return "image/gif";
-        }
-        return "image/jpeg";
     }
 
     private void addField(GridPane form, int row, String label, Node input) {
@@ -944,11 +926,12 @@ public class SellerController {
         });
     }
 
-    public void onProductAdded(String name, String price, String time, String imagePath, boolean approved,
+    public void onProductAdded(String productId, String auctionId, String name, String price, String time,
+                               String imagePath, boolean approved,
                                String startTime, String endTime, long bidStep, String seller, String status,
                                long buyNowPrice) {
         Platform.runLater(() -> {
-            store.upsertSocketAuction(name, parseMoneySafe(price), (int) parseMoneySafe(time), imagePath,
+            store.upsertSocketAuction(productId, auctionId, name, parseMoneySafe(price), (int) parseMoneySafe(time), imagePath,
                     approved, bidStep, seller, status, buyNowPrice);
             refreshVisibleTables();
         });

@@ -1,6 +1,6 @@
 import com.biddingapp.common.domain.auction.Auction;
-import com.biddingapp.sever.dao.AuctionDAO;
-import com.biddingapp.sever.service.BiddingService;
+import com.biddingapp.server.dao.AuctionDAO;
+import com.biddingapp.server.service.BiddingService;
 import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
@@ -77,5 +77,37 @@ public class BiddingServiceTest {
 
         // Ph?i c� d�ng 1 ngu?i chi?n th?ng du?c ghi nh?n
         assertTrue(auction.getWinnerId() >= 0 && auction.getWinnerId() < 100);
+    }
+
+    @Test
+    public void twoConcurrentEqualBidsOnlyAllowOneWinner() throws InterruptedException {
+        MockAuctionDAO mockDAO = new MockAuctionDAO();
+        BiddingService service = new BiddingService(mockDAO, null);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(2);
+        java.util.concurrent.atomic.AtomicInteger accepted = new java.util.concurrent.atomic.AtomicInteger();
+
+        for (int userId = 1; userId <= 2; userId++) {
+            int bidder = userId;
+            executor.submit(() -> {
+                ready.countDown();
+                try {
+                    start.await();
+                    if (service.placeBid(bidder, 1, 150.0)) accepted.incrementAndGet();
+                } catch (Exception ignored) {
+                } finally {
+                    done.countDown();
+                }
+            });
+        }
+        ready.await();
+        start.countDown();
+        done.await();
+        executor.shutdown();
+
+        assertEquals(1, accepted.get());
+        assertEquals(150.0, mockDAO.getAuctionById(1).getCurrentPrice());
     }
 }

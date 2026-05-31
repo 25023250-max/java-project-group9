@@ -13,8 +13,11 @@ import java.util.List;
 import java.util.Optional;
 
 public class UserDao extends JdbcSupport {
+    private static final String SELECT_COLUMNS =
+            "id, username, full_name, email, password, phone, address, role, status, created_at";
+
     public List<User> findAll() {
-        String sql = "SELECT * FROM users ORDER BY created_at DESC";
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM users ORDER BY created_at DESC";
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet rs = statement.executeQuery()) {
@@ -24,12 +27,12 @@ public class UserDao extends JdbcSupport {
             }
             return users;
         } catch (SQLException e) {
-            throw new IllegalStateException("Khong doc duoc danh sach user.", e);
+            throw new IllegalStateException("Khong doc duoc danh sach user: " + e.getMessage(), e);
         }
     }
 
     public Optional<User> findById(String id) {
-        String sql = "SELECT * FROM users WHERE id = ?";
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM users WHERE id = ?";
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, id);
@@ -37,12 +40,12 @@ public class UserDao extends JdbcSupport {
                 return rs.next() ? Optional.of(map(rs)) : Optional.empty();
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Khong tim duoc user " + id, e);
+            throw new IllegalStateException("Khong truy van duoc user " + id + ": " + e.getMessage(), e);
         }
     }
 
     public Optional<User> findByUsername(String username) {
-        String sql = "SELECT * FROM users WHERE username = ?";
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM users WHERE username = ?";
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, username);
@@ -50,12 +53,12 @@ public class UserDao extends JdbcSupport {
                 return rs.next() ? Optional.of(map(rs)) : Optional.empty();
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Khong tim duoc user " + username, e);
+            throw new IllegalStateException("Khong truy van duoc user " + username + ": " + e.getMessage(), e);
         }
     }
 
     public Optional<User> findByEmail(String email) {
-        String sql = "SELECT * FROM users WHERE email = ?";
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM users WHERE email = ?";
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, email);
@@ -63,7 +66,7 @@ public class UserDao extends JdbcSupport {
                 return rs.next() ? Optional.of(map(rs)) : Optional.empty();
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Khong tim duoc email " + email, e);
+            throw new IllegalStateException("Khong truy van duoc email " + email + ": " + e.getMessage(), e);
         }
     }
 

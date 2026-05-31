@@ -6,7 +6,7 @@ import java.sql.SQLException;
 
 public final class DatabaseConnection {
     private static final String DEFAULT_URL =
-            "jdbc:mysql://localhost:3306/biddingapp?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Bangkok";
+            "jdbc:mysql://localhost:3306/duanlon?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Bangkok";
     private static final String DEFAULT_USER = "root";
     private static final String DEFAULT_PASSWORD = "";
 
@@ -15,6 +15,10 @@ public final class DatabaseConnection {
 
     public static Connection getConnection() throws SQLException {
         return DriverManager.getConnection(url(), user(), password());
+    }
+
+    public static String targetDescription() {
+        return url() + " (user=" + user() + ")";
     }
 
     private static String url() {

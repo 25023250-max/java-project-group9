@@ -1,8 +1,8 @@
-CREATE DATABASE IF NOT EXISTS biddingapp
+CREATE DATABASE IF NOT EXISTS duanlon
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE biddingapp;
+USE duanlon;
 
 CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(40) PRIMARY KEY,
@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS products (
     name VARCHAR(180) NOT NULL,
     description TEXT,
     image MEDIUMTEXT,
+    image_url VARCHAR(1000),
     item_condition VARCHAR(120),
     status ENUM('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'ACTIVE', 'ENDED', 'SOLD', 'UNSOLD', 'CANCELLED', 'REJECTED', 'DISPUTED') NOT NULL,
     buy_now_price BIGINT,

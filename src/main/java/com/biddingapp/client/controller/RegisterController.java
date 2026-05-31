@@ -45,13 +45,14 @@ public class RegisterController implements SocketClient.AccountResponseListener 
             return;
         }
         if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
-            showAlert("Loi ket noi", "Khong ket noi duoc server. Vui long chay AuctionSever truoc.");
+            showAlert("Loi ket noi", "Khong ket noi duoc server. Vui long chay AuctionServer truoc.");
             return;
         }
 
         btnRegister.setDisable(true);
         Launcher.socketClient.setAccountResponseListener(this);
-        if (!Launcher.socketClient.sendCommand("REGISTER", username, password, fullName, email, role)) {
+        if (!Launcher.socketClient.sendCommand("REGISTER", "username", username, "password", password,
+                "fullName", fullName, "email", email, "role", role)) {
             btnRegister.setDisable(false);
             showAlert("Loi ket noi", "Khong gui duoc yeu cau dang ky.");
         }

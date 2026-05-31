@@ -44,9 +44,9 @@ public class ProductDao extends JdbcSupport {
     public void insert(Product product) {
         String sql = """
                 INSERT INTO products
-                (id, seller_id, category_id, name, description, image, item_condition, status,
+                (id, seller_id, category_id, name, description, image, image_url, item_condition, status,
                  buy_now_price, shipping_info, buyer_note, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -68,7 +68,7 @@ public class ProductDao extends JdbcSupport {
     public void update(Product product) {
         String sql = """
                 UPDATE products
-                SET seller_id = ?, category_id = ?, name = ?, description = ?, image = ?, item_condition = ?,
+                SET seller_id = ?, category_id = ?, name = ?, description = ?, image = ?, image_url = ?, item_condition = ?,
                     status = ?, buy_now_price = ?, shipping_info = ?, buyer_note = ?
                 WHERE id = ?
                 """;
@@ -78,13 +78,14 @@ public class ProductDao extends JdbcSupport {
             statement.setString(2, product.getCategoryId());
             statement.setString(3, product.getName());
             statement.setString(4, product.getDescription());
-            statement.setString(5, product.getImage());
-            statement.setString(6, product.getCondition());
-            statement.setString(7, product.getStatus().name());
-            setLongObject(statement, 8, product.getBuyNowPrice());
-            statement.setString(9, product.getShippingInfo());
-            statement.setString(10, product.getBuyerNote());
-            statement.setString(11, product.getId());
+            statement.setString(5, null);
+            statement.setString(6, product.getImage());
+            statement.setString(7, product.getCondition());
+            statement.setString(8, product.getStatus().name());
+            setLongObject(statement, 9, product.getBuyNowPrice());
+            statement.setString(10, product.getShippingInfo());
+            statement.setString(11, product.getBuyerNote());
+            statement.setString(12, product.getId());
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Khong cap nhat duoc san pham " + product.getId() + ": " + e.getMessage(), e);
@@ -108,13 +109,14 @@ public class ProductDao extends JdbcSupport {
         statement.setString(3, product.getCategoryId());
         statement.setString(4, product.getName());
         statement.setString(5, product.getDescription());
-        statement.setString(6, product.getImage());
-        statement.setString(7, product.getCondition());
-        statement.setString(8, product.getStatus().name());
-        setLongObject(statement, 9, product.getBuyNowPrice());
-        statement.setString(10, product.getShippingInfo());
-        statement.setString(11, product.getBuyerNote());
-        setDateTime(statement, 12, product.getCreatedAt());
+        statement.setString(6, null);
+        statement.setString(7, product.getImage());
+        statement.setString(8, product.getCondition());
+        statement.setString(9, product.getStatus().name());
+        setLongObject(statement, 10, product.getBuyNowPrice());
+        statement.setString(11, product.getShippingInfo());
+        statement.setString(12, product.getBuyerNote());
+        setDateTime(statement, 13, product.getCreatedAt());
     }
 
     private Product map(ResultSet rs) throws SQLException {
@@ -125,7 +127,7 @@ public class ProductDao extends JdbcSupport {
                 rs.getString("category_id"),
                 rs.getString("name"),
                 rs.getString("description"),
-                rs.getString("image"),
+                rs.getString("image_url") == null ? rs.getString("image") : rs.getString("image_url"),
                 rs.getString("item_condition"),
                 enumValue(DomainEnums.ProductStatus.class, rs.getString("status")),
                 buyNowPrice,

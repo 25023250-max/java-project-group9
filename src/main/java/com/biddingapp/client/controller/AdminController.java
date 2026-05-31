@@ -14,7 +14,7 @@ import com.biddingapp.model.Report;
 import com.biddingapp.model.User;
 import com.biddingapp.model.Wallet;
 import com.biddingapp.service.AuctionService;
-import com.biddingapp.service.DemoDataStore;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.service.DomainMapper;
 import com.biddingapp.service.NotificationService;
 import javafx.animation.KeyFrame;
@@ -49,7 +49,7 @@ import java.util.List;
 public class AdminController {
     @FXML private BorderPane root;
 
-    private final DemoDataStore store = DemoDataStore.getInstance();
+    private final ClientStateStore store = ClientStateStore.getInstance();
     private final AuctionService auctionService = new AuctionService();
     private final NotificationService notificationService = new NotificationService();
 
@@ -385,9 +385,8 @@ public class AdminController {
 
         Button approve = ModernUI.primaryButton("Duyệt đăng");
         approve.setOnAction(event -> runAction(() -> {
-            auctionService.approveAuction(currentUserId(), auction.getId());
             if (Launcher.socketClient != null) {
-                Launcher.socketClient.send("APPROVE;" + product.getName());
+                Launcher.socketClient.sendCommand("APPROVE", "auctionId", auction.getId());
             }
         }));
         Button reject = ModernUI.dangerButton("Từ chối");
@@ -396,17 +395,15 @@ public class AdminController {
             dialog.setTitle("Từ chối sản phẩm");
             dialog.setHeaderText("Nhập lý do từ chối");
             dialog.showAndWait().ifPresent(reason -> runAction(() -> {
-                auctionService.rejectAuction(currentUserId(), auction.getId(), reason);
                 if (Launcher.socketClient != null) {
-                    Launcher.socketClient.send("REJECT;" + product.getName());
+                    Launcher.socketClient.sendCommand("REJECT", "auctionId", auction.getId(), "reason", reason);
                 }
             }));
         });
         Button cancel = ModernUI.dangerButton("Hủy phiên");
         cancel.setOnAction(event -> runAction(() -> {
-            auctionService.cancelAuction(currentUserId(), auction.getId(), "Admin hủy phiên do cần kiểm tra.");
             if (Launcher.socketClient != null) {
-                Launcher.socketClient.send("REJECT;" + product.getName());
+                Launcher.socketClient.sendCommand("REJECT", "auctionId", auction.getId(), "reason", "Admin huy phien.");
             }
         }));
         Button lock = ModernUI.secondaryButton("Khóa sản phẩm");
@@ -690,10 +687,12 @@ public class AdminController {
         alert.showAndWait();
     }
 
-    public void onNewProductAdded(String name, String price, String time, String image, boolean approved,
+    public void onNewProductAdded(String productId, String auctionId, String name, String price, String time,
+                                  String image, boolean approved,
                                   long bidStep, String seller, String status, long buyNowPrice) {
         Platform.runLater(() -> {
-            store.upsertSocketAuction(name, parseLong(price), parseInt(time), image, approved, bidStep, seller, status, buyNowPrice);
+            store.upsertSocketAuction(productId, auctionId, name, parseLong(price), parseInt(time), image,
+                    approved, bidStep, seller, status, buyNowPrice);
             notificationService.notifyAdmins("Sản phẩm mới từ server", name + " của " + seller,
                     DomainEnums.NotificationType.PRODUCT);
             refreshVisible();

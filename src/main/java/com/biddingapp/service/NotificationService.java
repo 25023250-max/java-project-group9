@@ -2,6 +2,7 @@ package com.biddingapp.service;
 
 import com.biddingapp.database.DatabaseSettings;
 import com.biddingapp.database.DatabaseStore;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Notification;
 
@@ -10,7 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 
 public class NotificationService {
-    private final DemoDataStore store = DemoDataStore.getInstance();
+    private final ClientStateStore store = ClientStateStore.getInstance();
 
     public void notifyUser(String userId, String title, String content, DomainEnums.NotificationType type) {
         Notification notification = new Notification(store.nextId("nt"), userId, title, content, type,

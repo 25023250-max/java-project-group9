@@ -1,7 +1,6 @@
 package com.biddingapp.service;
 
-import com.biddingapp.database.DatabaseSettings;
-import com.biddingapp.database.DatabaseStore;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.model.AdminLog;
 import com.biddingapp.model.Auction;
 import com.biddingapp.model.Bid;
@@ -13,7 +12,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 
 public class AuctionService {
-    private final DemoDataStore store = DemoDataStore.getInstance();
+    private final ClientStateStore store = ClientStateStore.getInstance();
     private final WalletService walletService = new WalletService();
     private final NotificationService notificationService = new NotificationService();
     private final OrderService orderService = new OrderService();
@@ -253,40 +252,27 @@ public class AuctionService {
     }
 
     private void persistProduct(com.biddingapp.model.Product product) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().products().save(product);
-        }
+        // Client-side service updates the observable cache only. The socket server owns MySQL writes.
     }
 
     private void persistCategory(Category category) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().categories().save(category);
-        }
+        // Reference data is loaded by the client cache; writes belong to the server.
     }
 
     private void deleteProduct(String productId) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().products().deleteById(productId);
-        }
+        // Product deletion is persisted by the socket server.
     }
 
     private void persistAuction(Auction auction) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().auctions().save(auction);
-        }
+        // Auction persistence is handled by the socket server.
     }
 
     private void persistBid(Bid bid) {
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().bids().insert(bid);
-        }
+        // Bid persistence is handled by the socket server.
     }
 
     private void addAdminLog(String adminId, String action, String description) {
         AdminLog log = new AdminLog(store.nextId("log"), adminId, action, description, LocalDateTime.now());
         store.adminLogs().add(0, log);
-        if (DatabaseSettings.isEnabled()) {
-            DatabaseStore.getInstance().adminLogs().insert(log);
-        }
     }
 }

@@ -1,11 +1,11 @@
-package com.biddingapp.sever.service;
+package com.biddingapp.server.service;
 
 import com.biddingapp.common.domain.auction.Auction;
 // Bạn bỏ comment 2 dòng dưới khi DB làm xong class này
 // import com.biddingapp.common.domain.auction.BidRecord;
-import com.biddingapp.sever.dao.AuctionDAO;
+import com.biddingapp.server.dao.AuctionDAO;
 // import com.biddingapp.server.dao.BidRecordDAO;
-import com.biddingapp.sever.controller.BiddingController; // Import Controller để gọi Socket
+import com.biddingapp.server.controller.BiddingController; // Import Controller để gọi Socket
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;

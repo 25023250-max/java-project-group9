@@ -2,7 +2,10 @@ module com.biddingapp {
     requires javafx.controls;
     requires javafx.fxml;
     requires javafx.media;
-    requires java.sql; // Thêm cái này nếu sau này ông dùng Database
+    requires java.sql;
+    requires java.net.http;
+    requires jdk.httpserver;
+    requires com.fasterxml.jackson.databind;
 
     // 1. Cho phép FXML truy cập vào các Controller
     opens com.biddingapp.client.controller to javafx.fxml;
@@ -15,7 +18,5 @@ module com.biddingapp {
     // 3. Export package chứa SocketClient (Rất quan trọng vì SocketClient nằm ở đây)
     exports com.biddingapp.client;
 
-    // 4. Export package Server (Nhớ check tên folder là 'sever' hay 'server')
-    // Nếu ông đã đổi tên folder thành 'server' thì dùng dòng dưới:
-    exports com.biddingapp.sever;
+    exports com.biddingapp.server;
 }

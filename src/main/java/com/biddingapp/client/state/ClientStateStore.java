@@ -1,4 +1,4 @@
-package com.biddingapp.service;
+package com.biddingapp.client.state;
 
 import com.biddingapp.database.DatabaseSettings;
 import com.biddingapp.database.DatabaseStore;
@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class DemoDataStore {
-    private static final DemoDataStore INSTANCE = new DemoDataStore();
+public final class ClientStateStore {
+    private static final ClientStateStore INSTANCE = new ClientStateStore();
 
     private final ObservableList<User> users = FXCollections.observableArrayList();
     private final ObservableList<Category> categories = FXCollections.observableArrayList();
@@ -40,13 +40,13 @@ public final class DemoDataStore {
     private final ObservableList<Review> reviews = FXCollections.observableArrayList();
     private final ObservableList<AdminLog> adminLogs = FXCollections.observableArrayList();
 
-    private DemoDataStore() {
+    private ClientStateStore() {
         if (!loadFromDatabase()) {
             seed();
         }
     }
 
-    public static DemoDataStore getInstance() {
+    public static ClientStateStore getInstance() {
         return INSTANCE;
     }
 
@@ -163,13 +163,16 @@ public final class DemoDataStore {
         return bids.stream().filter(bid -> bid.getAuctionId().equals(auctionId)).count();
     }
 
-    public synchronized Auction upsertSocketAuction(String name, long price, int remainingSeconds, String image,
+    public synchronized Auction upsertSocketAuction(String productId, String auctionId, String name, long price,
+                                                    int remainingSeconds, String image,
                                                     boolean approved, long minStep, String sellerName, String statusText,
                                                     long buyNowPrice) {
         String cleanName = name == null ? "San pham" : name.trim();
         User seller = findOrCreateUserByName(sellerName, DomainEnums.Role.SELLER);
         Optional<com.biddingapp.model.Product> existingProduct = products.stream()
-                .filter(product -> product.getName().trim().equalsIgnoreCase(cleanName))
+                .filter(product -> productId != null && !productId.isBlank()
+                        ? product.getId().equals(productId)
+                        : product.getName().trim().equalsIgnoreCase(cleanName))
                 .findFirst();
         LocalDateTime now = LocalDateTime.now();
         DomainEnums.AuctionStatus auctionStatus = socketAuctionStatus(approved, remainingSeconds, statusText);
@@ -183,7 +186,7 @@ public final class DemoDataStore {
             product.setBuyNowPrice(buyNowPrice > 0 ? buyNowPrice : null);
             product.setStatus(productStatus);
         } else {
-            product = new com.biddingapp.model.Product(nextId("p"), seller.getId(), defaultCategoryId(), cleanName,
+            product = new com.biddingapp.model.Product(requiredId(productId, "p"), seller.getId(), defaultCategoryId(), cleanName,
                     "Sản phẩm được đồng bộ từ máy chủ, đang chờ bổ sung mô tả chi tiết.",
                     image, "Chưa cập nhật", productStatus, null,
                     "Chưa cập nhật", "Chưa cập nhật", now);
@@ -194,7 +197,7 @@ public final class DemoDataStore {
         Auction auction = auctionByProductId(product.getId()).orElse(null);
         LocalDateTime endTime = remainingSeconds > 0 ? now.plusSeconds(remainingSeconds) : now;
         if (auction == null) {
-            auction = new Auction(nextId("a"), product.getId(), price, price, Math.max(minStep, 1),
+            auction = new Auction(requiredId(auctionId, "a"), product.getId(), price, price, Math.max(minStep, 1),
                     now, endTime, auctionStatus, null, null, now);
             auctions.add(0, auction);
         } else {
@@ -211,9 +214,6 @@ public final class DemoDataStore {
             }
             auction.setStatus(auctionStatus);
         }
-        persistUser(seller);
-        persistProduct(product);
-        persistAuction(auction);
         return auction;
     }
 
@@ -227,8 +227,6 @@ public final class DemoDataStore {
                     if (remainingSeconds > 0) {
                         auction.setStatus(DomainEnums.AuctionStatus.ACTIVE);
                         productById(auction.getProductId()).ifPresent(product -> product.setStatus(DomainEnums.ProductStatus.ACTIVE));
-                        persistAuction(auction);
-                        productById(auction.getProductId()).ifPresent(this::persistProduct);
                     }
                 });
     }
@@ -245,9 +243,7 @@ public final class DemoDataStore {
                         auction.setStartTime(now);
                         auction.setEndTime(now.plusSeconds(durationSeconds));
                         auction.setStatus(DomainEnums.AuctionStatus.ACTIVE);
-                        persistAuction(auction);
                     });
-                    persistProduct(product);
                 });
     }
 
@@ -264,7 +260,6 @@ public final class DemoDataStore {
                     orders.removeIf(order -> auctionIds.contains(order.getAuctionId()));
                     auctions.removeIf(auction -> auction.getProductId().equals(product.getId()));
                     products.remove(product);
-                    deleteProduct(product.getId());
                 });
     }
 
@@ -283,8 +278,6 @@ public final class DemoDataStore {
                     auction.setLeadingBidderId(null);
                     auction.setStatus(DomainEnums.AuctionStatus.ENDED);
                     product.setStatus(DomainEnums.ProductStatus.UNSOLD);
-                    persistProduct(product);
-                    persistAuction(auction);
                 });
     }
 
@@ -331,11 +324,6 @@ public final class DemoDataStore {
             order.setBuyerId(winner.getId());
             order.setFinalPrice(auction.getCurrentPrice());
         }
-        persistUser(winner);
-        walletByUserId(winner.getId()).ifPresent(this::persistWallet);
-        persistProduct(product);
-        persistAuction(auction);
-        persistOrder(order);
         return Optional.of(order);
     }
 
@@ -366,11 +354,8 @@ public final class DemoDataStore {
                             auction.setStatus(DomainEnums.AuctionStatus.AWAITING_PAYMENT);
                             product.setStatus(DomainEnums.ProductStatus.ENDED);
                         }
-                        persistProduct(product);
                     });
 
-                    persistAuction(auction);
-                    persistOrder(order);
                 }));
     }
 
@@ -398,15 +383,11 @@ public final class DemoDataStore {
                 .filter(bid -> bid.getAmount() == amount)
                 .findFirst();
         if (existing.isPresent()) {
-            persistAuction(auction);
             return existing;
         }
 
         Bid bid = new Bid(nextId("b"), auction.getId(), bidder.getId(), amount, LocalDateTime.now());
         bids.add(0, bid);
-        persistUser(bidder);
-        persistAuction(auction);
-        persistBid(bid);
         return Optional.of(bid);
     }
 
@@ -423,8 +404,6 @@ public final class DemoDataStore {
                     Wallet wallet = new Wallet(nextId("w"), user.getId(), role == DomainEnums.Role.BIDDER ? 10000000L : 0,
                             0, 0, 0, 0, LocalDateTime.now());
                     wallets.add(wallet);
-                    persistUser(user);
-                    persistWallet(wallet);
                     return user;
                 });
     }
@@ -437,7 +416,6 @@ public final class DemoDataStore {
                 if (bidderName != null && !bidderName.isBlank()) {
                     user.setUsername(bidderName.trim());
                     user.setFullName(bidderName.trim());
-                    persistUser(user);
                 }
                 return user;
             }
@@ -445,71 +423,12 @@ public final class DemoDataStore {
         return findOrCreateUserByName(bidderName, DomainEnums.Role.BIDDER);
     }
 
-    private void persistUser(User user) {
-        if (!DatabaseSettings.isEnabled()) return;
-        try {
-            DatabaseStore.getInstance().users().save(user);
-        } catch (RuntimeException e) {
-            System.err.println("[DB] Khong luu duoc user " + user.getId() + ": " + e.getMessage());
-        }
-    }
-
-    private void persistProduct(com.biddingapp.model.Product product) {
-        if (!DatabaseSettings.isEnabled()) return;
-        try {
-            DatabaseStore.getInstance().products().save(product);
-        } catch (RuntimeException e) {
-            System.err.println("[DB] Khong luu duoc product " + product.getId() + ": " + e.getMessage());
-        }
-    }
-
-    private void persistAuction(Auction auction) {
-        if (!DatabaseSettings.isEnabled()) return;
-        try {
-            DatabaseStore.getInstance().auctions().save(auction);
-        } catch (RuntimeException e) {
-            System.err.println("[DB] Khong luu duoc auction " + auction.getId() + ": " + e.getMessage());
-        }
-    }
-
-    private void persistWallet(Wallet wallet) {
-        if (!DatabaseSettings.isEnabled()) return;
-        try {
-            DatabaseStore.getInstance().wallets().save(wallet);
-        } catch (RuntimeException e) {
-            System.err.println("[DB] Khong luu duoc wallet " + wallet.getId() + ": " + e.getMessage());
-        }
-    }
-
-    private void persistOrder(Order order) {
-        if (!DatabaseSettings.isEnabled()) return;
-        try {
-            DatabaseStore.getInstance().orders().save(order);
-        } catch (RuntimeException e) {
-            System.err.println("[DB] Khong luu duoc order " + order.getId() + ": " + e.getMessage());
-        }
-    }
-
-    private void persistBid(Bid bid) {
-        if (!DatabaseSettings.isEnabled()) return;
-        try {
-            DatabaseStore.getInstance().bids().insert(bid);
-        } catch (RuntimeException e) {
-            System.err.println("[DB] Khong luu duoc bid " + bid.getId() + ": " + e.getMessage());
-        }
-    }
-
-    private void deleteProduct(String productId) {
-        if (!DatabaseSettings.isEnabled()) return;
-        try {
-            DatabaseStore.getInstance().products().deleteById(productId);
-        } catch (RuntimeException e) {
-            System.err.println("[DB] Khong xoa duoc product " + productId + ": " + e.getMessage());
-        }
-    }
-
     private String defaultCategoryId() {
         return categories.isEmpty() ? "c-default" : categories.get(0).getId();
+    }
+
+    private String requiredId(String id, String prefix) {
+        return id == null || id.isBlank() ? nextId(prefix) : id;
     }
 
     private DomainEnums.AuctionStatus socketAuctionStatus(boolean approved, int remainingSeconds, String statusText) {

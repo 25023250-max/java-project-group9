@@ -1,4 +1,4 @@
-package com.biddingapp.sever.service;
+package com.biddingapp.server.service;
 
 import java.util.PriorityQueue;
 

@@ -1,6 +1,7 @@
 package com.biddingapp.client.controller;
 
 import com.biddingapp.client.viewmodel.ProductTableItem;
+import com.biddingapp.common.network.SocketMessage;
 
 import com.biddingapp.client.view.Launcher;
 
@@ -106,41 +107,32 @@ public class HelloController implements Initializable {
      * Được gọi bởi SocketClient khi controller này đang active.
      * Delimiter thống nhất dùng dấu ";" cho toàn bộ giao thức.
      */
-    public void handleServerMessage(String message) {
-        String[] parts = message.split(";");
-        if (parts.length == 0) return;
-
+    public void handleServerMessage(SocketMessage message) {
         Platform.runLater(() -> {
-            String cmd = parts[0];
+            String cmd = message.type();
             switch (cmd) {
                 case "TIME":
                     for (ProductTableItem p : productList) {
-                        if (p.getName().equals(parts[1])) {
-                            p.setRemainingSeconds(Integer.parseInt(parts[2]));
+                        if (p.getName().equals(message.value("productName", ""))) {
+                            p.setRemainingSeconds(message.intValue("remainingSeconds", 0));
                             break;
                         }
                     }
                     break;
 
                 case "ADD":
-                    boolean exists = productList.stream().anyMatch(p -> p.getName().equals(parts[1]));
+                    boolean exists = productList.stream().anyMatch(p -> p.getName().equals(message.value("productName", "")));
                     if (!exists) {
-                        String img = (parts.length > 4) ? parts[4] : "no-image";
-                        ProductTableItem p = new ProductTableItem(parts[1], img, parts[2], parts[3]);
-
-                        // Nếu tin nhắn ADD từ Server có thêm tag đã duyệt (từ lịch sử cũ)
-                        if (parts.length > 5 && parts[5].equals("TRUE")) {
-                            p.setApproved(true);
-                        } else {
-                            p.setApproved(false);
-                        }
-
+                        String img = message.value("imageUrl", "no-image");
+                        ProductTableItem p = new ProductTableItem(message.value("productName", ""), img,
+                                message.value("price", "0"), message.value("remainingSeconds", "0"));
+                        p.setApproved(message.booleanValue("approved"));
                         productList.add(p);
                     }
                     break;
 
                 case "APPROVED": // Khi Admin duyệt hàng
-                    String approvedName = parts[1];
+                    String approvedName = message.value("productName", "");
                     for (ProductTableItem p : productList) {
                         if (p.getName().equals(approvedName)) {
                             p.setApproved(true);
@@ -152,8 +144,8 @@ public class HelloController implements Initializable {
                 case "UPDATE_PRICE":
                 case "PRICE_UPDATE":
                     for (ProductTableItem p : productList) {
-                        if (p.getName().equals(parts[1])) {
-                            p.setCurrentPrice(parts[2]);
+                        if (p.getName().equals(message.value("productName", ""))) {
+                            p.setCurrentPrice(message.value("amount", "0"));
                             if (bidSound != null) bidSound.play();
                             break;
                         }
@@ -161,17 +153,14 @@ public class HelloController implements Initializable {
                     break;
 
                 case "HIS":
-                    if (parts.length >= 4) {
-                        // Format: HIS;TYPE;content;time
-                        String cleanMessage = parts[1] + "|" + parts[2] + "|" + parts[3];
-                        historyList.add(0, cleanMessage);
-                    }
-                    if (message.contains("WIN") && winSound != null) winSound.play();
+                    historyList.add(0, message.value("historyType", "") + "|" + message.value("content", "")
+                            + "|" + message.value("time", ""));
+                    if ("WIN".equals(message.value("historyType", "")) && winSound != null) winSound.play();
                     break;
 
                 case "DELETE":
                 case "REJECT":
-                    productList.removeIf(p -> p.getName().equals(parts[1]));
+                    productList.removeIf(p -> p.getName().equals(message.value("productName", "")));
                     break;
 
                 case "VICTORY":
@@ -206,7 +195,9 @@ public class HelloController implements Initializable {
             String totalSeconds = String.valueOf(temp.getRemainingSeconds());
 
             // Gửi lệnh lên server qua SocketClient dùng chung, delimiter ";"
-            Launcher.socketClient.send("ADD;" + name + ";" + price + ";" + totalSeconds + ";" + selectedImagePath);
+            Launcher.socketClient.sendCommand("POST_PRODUCT", "productName", name, "price", price,
+                    "bidStep", 1, "durationMinutes", Math.max(Integer.parseInt(totalSeconds) / 60, 1),
+                    "imageUrl", selectedImagePath, "buyNowPrice", "");
 
             txtName.clear();
             txtPrice.clear();
@@ -247,7 +238,7 @@ public class HelloController implements Initializable {
 
             if (bidVal > currentVal) {
                 // Gửi qua SocketClient dùng chung, delimiter ";"
-                Launcher.socketClient.send("BID_REQUEST;" + selected.getName() + ";" + bidStr);
+                showAlert("Lỗi", "Màn hình cũ không hỗ trợ đặt giá theo ID. Vui lòng đăng nhập lại.", Alert.AlertType.ERROR);
             } else {
                 showAlert("Lỗi", "Giá trả phải cao hơn giá hiện tại!", Alert.AlertType.ERROR);
             }
@@ -274,7 +265,7 @@ public class HelloController implements Initializable {
 
         // Gửi lệnh RELOAD lên Server để nhận lại tất cả sản phẩm
         if (Launcher.socketClient != null) {
-            Launcher.socketClient.send("RELOAD");
+            Launcher.socketClient.sendCommand("RELOAD");
         }
 
         showAlert("Thông báo", "Đang tải lại danh sách sản phẩm...", Alert.AlertType.INFORMATION);
