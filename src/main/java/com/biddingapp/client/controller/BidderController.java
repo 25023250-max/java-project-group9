@@ -1005,6 +1005,18 @@ public class BidderController {
 
     private void refreshRealtimeTick() {
         auctionService.refreshAuctionStatuses();
+        if (dashboardVisible) {
+            double scroll = currentScrollValue();
+            showDashboard();
+            restoreScrollValue(scroll);
+            return;
+        }
+        if (marketGrid != null) {
+            refreshMarket();
+        }
+        if (ownedProductsGrid != null) {
+            refreshWins();
+        }
         if (marketTable != null) marketTable.refresh();
         if (bidHistoryTable != null) bidHistoryTable.refresh();
         if (winsTable != null) winsTable.refresh();

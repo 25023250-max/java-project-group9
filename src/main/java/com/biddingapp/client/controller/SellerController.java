@@ -692,6 +692,18 @@ public class SellerController {
 
     private void refreshRealtimeTick() {
         auctionService.refreshAuctionStatuses();
+        if (dashboardVisible) {
+            double scroll = currentScrollValue();
+            showDashboard();
+            restoreScrollValue(scroll);
+            return;
+        }
+        if (myProductsGrid != null) {
+            refreshMyProductCards();
+        }
+        if (orderGrid != null) {
+            refreshOrderTable();
+        }
         if (myProductsTable != null) {
             myProductsTable.refresh();
         }
