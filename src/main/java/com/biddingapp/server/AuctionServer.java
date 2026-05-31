@@ -755,10 +755,19 @@ public class AuctionServer {
     }
 
     private static void broadcastBalanceForUserId(String userId) {
+        broadcastBalanceForUserId(userId, null, 0, "");
+    }
+
+    private static void broadcastBalanceForUserId(String userId, DomainEnums.WalletTransactionType transactionType,
+                                                 long amount, String description) {
         DatabaseStore db = DatabaseStore.getInstance();
         db.users().findById(userId).ifPresent(user -> db.wallets().findByUserId(userId).ifPresent(wallet -> {
             userBalances.put(user.getUsername(), wallet.getBalance());
-            broadcast(SocketMessage.of("BALANCE_UPDATE", "username", user.getUsername(), "balance", wallet.getBalance()));
+            SocketMessage message = transactionType == null
+                    ? SocketMessage.of("BALANCE_UPDATE", "username", user.getUsername(), "balance", wallet.getBalance())
+                    : SocketMessage.of("BALANCE_UPDATE", "username", user.getUsername(), "balance", wallet.getBalance(),
+                    "transactionType", transactionType.name(), "amount", amount, "description", description);
+            broadcast(message);
         }));
     }
 
@@ -926,11 +935,15 @@ public class AuctionServer {
                     if (requireRole(DomainEnums.Role.SELLER, DomainEnums.Role.BIDDER) && parts.length >= 3) {
                         try {
                             Order order = persistOrderAction(clientName, parts[1], parts[2]);
-                            long balance = balanceForUsername(clientName);
-                            userBalances.put(clientName, balance);
-                            send(out, SocketMessage.of("BALANCE_UPDATE", "username", clientName, "balance", balance));
-                            broadcastBalanceForUserId(order.getBuyerId());
-                            broadcastBalanceForUserId(order.getSellerId());
+                            if ("PAY".equalsIgnoreCase(parts[2])) {
+                                broadcastBalanceForUserId(order.getBuyerId(), DomainEnums.WalletTransactionType.WIN_PAYMENT,
+                                        order.getFinalPrice(), "Thanh toan don " + order.getId());
+                                broadcastBalanceForUserId(order.getSellerId(), DomainEnums.WalletTransactionType.DEPOSIT,
+                                        order.getFinalPrice(), "Nhan thanh toan don " + order.getId());
+                            } else {
+                                broadcastBalanceForUserId(order.getBuyerId());
+                                broadcastBalanceForUserId(order.getSellerId());
+                            }
                             broadcast(orderMessage("ORDER_UPDATE", order));
                         } catch (RuntimeException e) {
                             send(out, "ERROR;Khong cap nhat duoc don hang: " + rootCauseMessage(e));
@@ -1323,7 +1336,9 @@ public class AuctionServer {
                 return;
             }
             userBalances.put(clientName, balance);
-            send(out, "BALANCE_UPDATE;" + clientName + ";" + balance);
+            send(out, SocketMessage.of("BALANCE_UPDATE", "username", clientName, "balance", balance,
+                    "transactionType", DomainEnums.WalletTransactionType.DEPOSIT.name(), "amount", depositAmount,
+                    "description", "Nap tien qua socket server"));
             broadcastStats();
         }
 
@@ -1337,7 +1352,9 @@ public class AuctionServer {
                 return;
             }
             userBalances.put(clientName, balance);
-            send(out, "BALANCE_UPDATE;" + clientName + ";" + balance);
+            send(out, SocketMessage.of("BALANCE_UPDATE", "username", clientName, "balance", balance,
+                    "transactionType", DomainEnums.WalletTransactionType.WITHDRAW.name(), "amount", withdrawAmount,
+                    "description", "Rut tien qua socket server"));
         }
 
         private void sendAllProductsToThisClient() {

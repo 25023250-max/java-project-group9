@@ -1394,8 +1394,31 @@ public class BidderController {
     }
 
     public void updateBalanceFromServer(long balance) {
+        updateBalanceFromServer(balance, "", 0, "");
+    }
+
+    public void updateBalanceFromServer(long balance, String transactionType, long amount, String description) {
         Platform.runLater(() -> {
-            store.walletByUserId(currentUserId()).ifPresent(wallet -> wallet.setBalance(balance));
+            store.walletByUserId(currentUserId()).ifPresent(wallet -> {
+                long previousBalance = wallet.getBalance();
+                long delta = balance - previousBalance;
+                wallet.setBalance(balance);
+                DomainEnums.WalletTransactionType type = parseEnum(
+                        DomainEnums.WalletTransactionType.class, transactionType, null);
+                long transactionAmount = amount > 0 ? amount : Math.abs(delta);
+                if (type != null && transactionAmount > 0) {
+                    switch (type) {
+                        case DEPOSIT -> wallet.setTotalDeposit(wallet.getTotalDeposit() + transactionAmount);
+                        case WITHDRAW -> wallet.setTotalWithdraw(wallet.getTotalWithdraw() + transactionAmount);
+                        case WIN_PAYMENT -> wallet.setTotalSpent(wallet.getTotalSpent() + transactionAmount);
+                        default -> {
+                        }
+                    }
+                    store.walletTransactions().add(new WalletTransaction(store.nextId("tx"), currentUserId(), type,
+                            transactionAmount, description == null || description.isBlank()
+                            ? ModernUI.walletTypeText(type) : description, LocalDateTime.now()));
+                }
+            });
             if (walletVisible) {
                 showWallet();
             }

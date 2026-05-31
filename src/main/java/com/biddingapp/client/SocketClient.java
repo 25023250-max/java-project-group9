@@ -221,7 +221,11 @@ public class SocketClient {
                     message.value("productName", "--"), message.longValue("amount", 0), message.value("bidder", "--"),
                     message.intValue("count", 0), realtimeKey(message));
             case "BALANCE_UPDATE" -> {
-                if (isCurrentUserBalanceUpdate(message)) controller.updateBalanceFromServer(message.longValue("balance", 0));
+                if (isCurrentUserBalanceUpdate(message)) {
+                    controller.updateBalanceFromServer(message.longValue("balance", 0),
+                            message.value("transactionType", ""), message.longValue("amount", 0),
+                            message.value("description", ""));
+                }
             }
             case "AUCTION_FINISH" -> controller.onAuctionFinished(
                     message.value("productName", "--"), message.value("winner", "--"), message.longValue("price", 0),
