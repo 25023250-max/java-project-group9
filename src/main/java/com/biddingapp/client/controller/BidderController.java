@@ -73,10 +73,13 @@ public class BidderController {
     private TableView<Order> winsTable;
     private TableView<WalletTransaction> walletTable;
     private VBox detailPanel;
+    private ScrollPane marketScroll;
+    private ScrollPane detailScroll;
     private TilePane marketGrid;
     private TilePane ownedProductsGrid;
     private VBox ownedProductDetail;
     private String selectedAuctionId;
+    private String renderedDetailAuctionId;
     private String selectedOrderId;
     private TextField txtBidAmount;
     private TextField txtAutoBidAmount;
@@ -107,7 +110,7 @@ public class BidderController {
         }
 
         showDashboard();
-        timer = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshVisible()));
+        timer = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshRealtimeTick()));
         timer.setCycleCount(Timeline.INDEFINITE);
         timer.play();
     }
@@ -219,17 +222,25 @@ public class BidderController {
         marketGrid.setPrefColumns(3);
         marketGrid.setTileAlignment(Pos.TOP_LEFT);
 
-        ScrollPane gridScroll = ModernUI.scroll(marketGrid);
-        gridScroll.setFitToHeight(true);
+        marketScroll = ModernUI.scroll(marketGrid);
+        marketScroll.setFitToHeight(true);
 
         detailPanel = new VBox(12);
         detailPanel.getStyleClass().add("card");
-        detailPanel.setPrefWidth(420);
+        detailPanel.setMinWidth(460);
+        detailPanel.setPrefWidth(500);
+        detailPanel.setMaxWidth(560);
+        detailScroll = ModernUI.scroll(detailPanel);
+        detailScroll.setFitToHeight(false);
+        detailScroll.setMinWidth(480);
+        detailScroll.setPrefWidth(520);
+        detailScroll.setMaxWidth(580);
         updateAuctionDetail(null);
 
-        VBox marketArea = new VBox(12, filters, gridScroll);
-        VBox.setVgrow(gridScroll, Priority.ALWAYS);
-        HBox layout = new HBox(14, marketArea, detailPanel);
+        VBox marketArea = new VBox(12, filters, marketScroll);
+        marketArea.setMinWidth(520);
+        VBox.setVgrow(marketScroll, Priority.ALWAYS);
+        HBox layout = new HBox(14, marketArea, detailScroll);
         HBox.setHgrow(layout.getChildren().get(0), Priority.ALWAYS);
         requestServerReload();
         refreshMarket();
@@ -410,16 +421,22 @@ public class BidderController {
     }
 
     private void updateAuctionDetail(Auction auction) {
+        boolean sameAuction = auction != null && auction.getId().equals(renderedDetailAuctionId);
+        double detailPosition = sameAuction && detailScroll != null ? detailScroll.getVvalue() : 0;
         detailPanel.getChildren().clear();
         Label title = new Label("Chi tiết sản phẩm");
         title.getStyleClass().add("section-title");
         if (auction == null) {
+            renderedDetailAuctionId = null;
             detailPanel.getChildren().addAll(title, ModernUI.imageBox("Chọn"), new Label("Chọn một sản phẩm để xem chi tiết và đặt giá."));
+            restoreDetailScroll(0);
             return;
         }
+        renderedDetailAuctionId = auction.getId();
         com.biddingapp.model.Product product = product(auction);
         ListView<String> bidHistory = new ListView<>();
-        bidHistory.setPrefHeight(130);
+        bidHistory.setMinHeight(170);
+        bidHistory.setPrefHeight(220);
         bidHistory.getItems().setAll(store.bids().stream()
                 .filter(b -> b.getAuctionId().equals(auction.getId()))
                 .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
@@ -506,6 +523,7 @@ public class BidderController {
             Label buyNowLabel = new Label("Mua ngay: " + ModernUI.money(product.getBuyNowPrice()));
             detailPanel.getChildren().addAll(buyNowLabel, buyNow);
         }
+        restoreDetailScroll(detailPosition);
     }
 
     private void updateWinDetail(Order order) {
@@ -655,7 +673,9 @@ public class BidderController {
         if (selected == null) {
             selectedAuctionId = null;
         }
+        double marketPosition = marketScroll == null ? 0 : marketScroll.getVvalue();
         renderMarketCards(items);
+        restoreMarketScroll(marketPosition);
         boolean bidFocused = txtBidAmount != null && txtBidAmount.isFocused();
         boolean autoBidFocused = txtAutoBidAmount != null && txtAutoBidAmount.isFocused();
         if (selected == null || (!bidFocused && !autoBidFocused)) {
@@ -919,6 +939,14 @@ public class BidderController {
         if (walletTable != null) refreshWallet();
     }
 
+    private void refreshRealtimeTick() {
+        auctionService.refreshAuctionStatuses();
+        if (marketTable != null) marketTable.refresh();
+        if (bidHistoryTable != null) bidHistoryTable.refresh();
+        if (winsTable != null) winsTable.refresh();
+        if (walletTable != null) walletTable.refresh();
+    }
+
     @FXML
     private void onDeposit() {
         TextInputDialog dialog = new TextInputDialog("1000000");
@@ -1174,6 +1202,22 @@ public class BidderController {
         });
     }
 
+    private void restoreMarketScroll(double value) {
+        Platform.runLater(() -> {
+            if (marketScroll != null) {
+                marketScroll.setVvalue(value);
+            }
+        });
+    }
+
+    private void restoreDetailScroll(double value) {
+        Platform.runLater(() -> {
+            if (detailScroll != null) {
+                detailScroll.setVvalue(value);
+            }
+        });
+    }
+
     private ScrollPane wrap(Node content) {
         return ModernUI.scroll(content);
     }
@@ -1187,6 +1231,9 @@ public class BidderController {
         ownedProductsGrid = null;
         ownedProductDetail = null;
         detailPanel = null;
+        marketScroll = null;
+        detailScroll = null;
+        renderedDetailAuctionId = null;
     }
 
     private String displayName(String fallback) {
@@ -1268,7 +1315,7 @@ public class BidderController {
                         DomainEnums.NotificationType.BID);
             }
             store.updateRemainingSecondsByProductName(name, remainingSeconds);
-            refreshVisible();
+            refreshRealtimeTick();
         });
     }
 

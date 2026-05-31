@@ -115,7 +115,7 @@ public class SellerController {
         }
 
         showDashboard();
-        timer = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshVisibleTables()));
+        timer = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshRealtimeTick()));
         timer.setCycleCount(Timeline.INDEFINITE);
         timer.play();
     }
@@ -608,6 +608,16 @@ public class SellerController {
         }
     }
 
+    private void refreshRealtimeTick() {
+        auctionService.refreshAuctionStatuses();
+        if (myProductsTable != null) {
+            myProductsTable.refresh();
+        }
+        if (orderTable != null) {
+            orderTable.refresh();
+        }
+    }
+
     private void refreshMyProductsTable() {
         myProductsTable.setItems(FXCollections.observableArrayList(sellerAuctions()));
     }
@@ -1065,7 +1075,7 @@ public class SellerController {
     public void onTimeUpdate(String name, int remainingSeconds) {
         Platform.runLater(() -> {
             store.updateRemainingSecondsByProductName(name, remainingSeconds);
-            refreshVisibleTables();
+            refreshRealtimeTick();
         });
     }
 
