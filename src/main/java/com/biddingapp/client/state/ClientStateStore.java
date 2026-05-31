@@ -149,6 +149,29 @@ public final class ClientStateStore {
         return wallets.stream().filter(wallet -> wallet.getUserId().equals(userId)).findFirst();
     }
 
+    public synchronized void ensureAuthenticatedUser(String userId, String username, String roleText) {
+        DomainEnums.Role parsedRole;
+        try {
+            parsedRole = DomainEnums.Role.valueOf(roleText.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            parsedRole = DomainEnums.Role.BIDDER;
+        }
+        final DomainEnums.Role role = parsedRole;
+
+        User user = userById(userId).orElseGet(() -> {
+            User created = new User(userId, username, username, username + "@client.local", "", "--", "--",
+                    role, DomainEnums.UserStatus.ACTIVE, LocalDateTime.now());
+            users.add(created);
+            return created;
+        });
+        user.setUsername(username);
+        user.setRole(role);
+
+        if (walletByUserId(userId).isEmpty()) {
+            wallets.add(new Wallet(nextId("w-client"), userId, 0, 0, 0, 0, 0, LocalDateTime.now()));
+        }
+    }
+
     public Optional<Bid> highestBid(String auctionId) {
         return bids.stream()
                 .filter(bid -> bid.getAuctionId().equals(auctionId))

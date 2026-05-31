@@ -1,6 +1,7 @@
 package com.biddingapp.client.controller;
 
 import com.biddingapp.client.SocketClient;
+import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.client.view.Launcher;
 import com.biddingapp.common.security.AccountValidation;
 import javafx.application.Platform;
@@ -52,6 +53,7 @@ public class LoginController implements SocketClient.AccountResponseListener {
             Launcher.currentUserId = userId;
             Launcher.currentUsername = username;
             Launcher.currentRole = role;
+            ClientStateStore.getInstance().ensureAuthenticatedUser(userId, username, role);
             Launcher.socketClient.setAccountResponseListener(null);
             navigateToDashboard(displayRole(role), username);
             btnLogin.setDisable(false);
@@ -92,7 +94,11 @@ public class LoginController implements SocketClient.AccountResponseListener {
             }
 
             String path = "/com/biddingapp/client/view/" + fxmlFile;
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(path));
+            var resource = getClass().getResource(path);
+            if (resource == null) {
+                throw new IOException("Khong tim thay resource " + path);
+            }
+            FXMLLoader loader = new FXMLLoader(resource);
             Parent root = loader.load();
             Object controller = loader.getController();
             if (Launcher.socketClient != null) {
@@ -111,7 +117,7 @@ public class LoginController implements SocketClient.AccountResponseListener {
             System.out.println("Dang nhap thanh cong. Vai tro: " + role);
         } catch (IOException e) {
             e.printStackTrace();
-            showAlert("Loi he thong", "Khong tim thay file FXML cho vai tro " + role + ".");
+            showAlert("Loi he thong", "Khong mo duoc man hinh " + role + ": " + rootCauseMessage(e));
         }
     }
 
@@ -138,6 +144,14 @@ public class LoginController implements SocketClient.AccountResponseListener {
         if ("ADMIN".equalsIgnoreCase(role)) return "Admin";
         if ("SELLER".equalsIgnoreCase(role)) return "Seller";
         return "Bidder";
+    }
+
+    private String rootCauseMessage(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
 
     private void showAlert(String title, String content) {
