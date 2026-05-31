@@ -203,5 +203,5 @@ Lưu ý:
 
 ## Link báo cáo PDF và video demo
 
-- Báo cáo PDF:
-- Video demo:
+- Báo cáo PDF: <https://drive.google.com/file/d/12zG4ONmhRrCHGwiNfHQQ49r4jv1w1AT1/view?usp=sharing>
+- Video demo: <https://drive.google.com/file/d/1slL15r9LEq-5vBC_PyiYfV6P32V3lHMl/view?usp=sharing>
