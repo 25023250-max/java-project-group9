@@ -40,8 +40,7 @@ Yêu cầu cài đặt:
 ```text
 java-project-group9/
 |-- database/
-|   |-- schema.sql
-|   `-- migrations/
+|   `-- schema.sql                 # Tạo database và bảng MySQL
 |-- jars/
 |   |-- biddingapp-client.jar
 |   `-- biddingapp-server.jar
@@ -50,90 +49,28 @@ java-project-group9/
 |   |   |-- java/
 |   |   |   |-- module-info.java
 |   |   |   `-- com/biddingapp/
-|   |   |       |-- client/
-|   |   |       |   |-- App.java
-|   |   |       |   |-- MainClient.java
+|   |   |       |-- client/          # JavaFX client, controller, UI state
 |   |   |       |   |-- SocketClient.java
-|   |   |       |   |-- ImageUploadClient.java
-|   |   |       |   |-- controller/
-|   |   |       |   |   |-- AdminController.java
-|   |   |       |   |   |-- BidderController.java
-|   |   |       |   |   |-- SellerController.java
-|   |   |       |   |   |-- LoginController.java
-|   |   |       |   |   `-- RegisterController.java
-|   |   |       |   |-- helper/
-|   |   |       |   |   `-- ModernUI.java
-|   |   |       |   |-- state/
-|   |   |       |   |   `-- ClientStateStore.java
-|   |   |       |   |-- view/
-|   |   |       |   |   |-- Launcher.java
-|   |   |       |   |   |-- HelloApplication.java
-|   |   |       |   |   |-- LoginUI.java
-|   |   |       |   |   `-- RegisterUI.java
-|   |   |       |   `-- viewmodel/
-|   |   |       |       `-- ProductTableItem.java
-|   |   |       |-- common/
-|   |   |       |   |-- NetworkConfig.java
-|   |   |       |   |-- network/
-|   |   |       |   |   `-- SocketMessage.java
-|   |   |       |   |-- security/
-|   |   |       |   |   |-- AccountValidation.java
-|   |   |       |   |   `-- PasswordHasher.java
-|   |   |       |   `-- domain/
-|   |   |       |       |-- account/
-|   |   |       |       |-- auction/
-|   |   |       |       `-- product/
-|   |   |       |-- database/
-|   |   |       |   |-- DatabaseConnection.java
-|   |   |       |   |-- DatabaseSettings.java
-|   |   |       |   |-- DatabaseStore.java
-|   |   |       |   `-- dao/
-|   |   |       |       |-- UserDao.java
-|   |   |       |       |-- ProductDao.java
-|   |   |       |       |-- AuctionModelDao.java
-|   |   |       |       |-- BidDao.java
-|   |   |       |       |-- OrderDao.java
-|   |   |       |       |-- WalletDao.java
-|   |   |       |       `-- WalletTransactionDao.java
-|   |   |       |-- model/
-|   |   |       |   |-- User.java
-|   |   |       |   |-- Product.java
-|   |   |       |   |-- Auction.java
-|   |   |       |   |-- Bid.java
-|   |   |       |   |-- Order.java
-|   |   |       |   |-- Wallet.java
-|   |   |       |   `-- WalletTransaction.java
-|   |   |       |-- server/
+|   |   |       |   |-- controller/    # AdminController, SellerController, BidderController
+|   |   |       |   |-- view/          # Launcher, LoginUI, RegisterUI
+|   |   |       |   `-- state/         # ClientStateStore
+|   |   |       |-- server/          # Server socket và xử lý realtime
 |   |   |       |   |-- AuctionServer.java
 |   |   |       |   |-- ImageHttpServer.java
-|   |   |       |   |-- controller/
-|   |   |       |   |-- dao/
-|   |   |       |   |-- persistence/
-|   |   |       |   `-- service/
-|   |   |       `-- service/
-|   |   |           |-- AuctionService.java
-|   |   |           |-- WalletService.java
-|   |   |           |-- OrderService.java
-|   |   |           |-- NotificationService.java
-|   |   |           `-- DomainMapper.java
+|   |   |       |   `-- service/       # Auto-bid, recovery, bidding service
+|   |   |       |-- database/        # Kết nối MySQL và DAO
+|   |   |       |   |-- DatabaseConnection.java
+|   |   |       |   `-- dao/
+|   |   |       |-- model/           # User, Product, Auction, Bid, Order, Wallet
+|   |   |       |-- service/         # AuctionService, WalletService, OrderService
+|   |   |       `-- common/          # NetworkConfig, SocketMessage, security, domain
 |   |   `-- resources/
-|   |       |-- com/biddingapp/client/view/
-|   |       |   |-- Admin-View.fxml
-|   |       |   |-- Bidder-View.fxml
-|   |       |   |-- Seller-View.fxml
-|   |       |   |-- Login-View.fxml
-|   |       |   |-- Register-View.fxml
-|   |       |   `-- auction-pro.css
-|   |       `-- sounds/
-|   |           |-- bid.mp3
-|   |           `-- win.mp3
+|   |       |-- com/biddingapp/client/view/  # FXML và CSS giao diện
+|   |       `-- sounds/                      # Âm thanh bid/win
 |   `-- test/
 |       `-- java/
 |           |-- AccountSecurityTest.java
-|           |-- AuctionRecoveryTest.java
-|           |-- AuctionSessionRepositoryTest.java
 |           |-- BiddingServiceTest.java
-|           |-- ProxyBidCalculatorTest.java
 |           `-- SocketMessageTest.java
 |-- pom.xml
 |-- README.md
