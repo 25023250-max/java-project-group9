@@ -650,11 +650,15 @@ public class AuctionServer {
         if (paymentStatus == DomainEnums.PaymentStatus.PAID && previousPaymentStatus != DomainEnums.PaymentStatus.PAID) {
             updateWalletForOrder(db, order.getBuyerId(), -order.getFinalPrice(),
                     DomainEnums.WalletTransactionType.WIN_PAYMENT, "Thanh toan don " + order.getId());
+            updateWalletForOrder(db, order.getSellerId(), order.getFinalPrice(),
+                    DomainEnums.WalletTransactionType.DEPOSIT, "Nhan thanh toan don " + order.getId());
         }
         if (paymentStatus == DomainEnums.PaymentStatus.REFUNDED
                 && previousPaymentStatus != DomainEnums.PaymentStatus.REFUNDED) {
             updateWalletForOrder(db, order.getBuyerId(), order.getFinalPrice(),
                     DomainEnums.WalletTransactionType.ORDER_REFUND, "Hoan tien don " + order.getId());
+            updateWalletForOrder(db, order.getSellerId(), -order.getFinalPrice(),
+                    DomainEnums.WalletTransactionType.ORDER_REFUND, "Hoan tien cho buyer don " + order.getId());
         }
         if (orderStatus == DomainEnums.OrderStatus.COMPLETED) {
             auction.setStatus(DomainEnums.AuctionStatus.COMPLETED);
@@ -691,6 +695,8 @@ public class AuctionServer {
                 }
                 updateWalletForOrder(db, order.getBuyerId(), -order.getFinalPrice(),
                         DomainEnums.WalletTransactionType.WIN_PAYMENT, "Thanh toan don " + order.getId());
+                updateWalletForOrder(db, order.getSellerId(), order.getFinalPrice(),
+                        DomainEnums.WalletTransactionType.DEPOSIT, "Nhan thanh toan don " + order.getId());
                 order.setPaymentStatus(DomainEnums.PaymentStatus.PAID);
                 order.setOrderStatus(DomainEnums.OrderStatus.PAID);
             }
@@ -718,6 +724,8 @@ public class AuctionServer {
                 if (order.getPaymentStatus() == DomainEnums.PaymentStatus.PAID) {
                     updateWalletForOrder(db, order.getBuyerId(), order.getFinalPrice(),
                             DomainEnums.WalletTransactionType.ORDER_REFUND, "Hoan tien don " + order.getId());
+                    updateWalletForOrder(db, order.getSellerId(), -order.getFinalPrice(),
+                            DomainEnums.WalletTransactionType.ORDER_REFUND, "Hoan tien cho buyer don " + order.getId());
                     order.setPaymentStatus(DomainEnums.PaymentStatus.REFUNDED);
                 }
                 order.setShippingStatus(DomainEnums.ShippingStatus.WAITING);
@@ -744,6 +752,14 @@ public class AuctionServer {
         return db.wallets().findByUserId(user.getId()).map(Wallet::getBalance).orElse(0L);
     }
 
+    private static void broadcastBalanceForUserId(String userId) {
+        DatabaseStore db = DatabaseStore.getInstance();
+        db.users().findById(userId).ifPresent(user -> db.wallets().findByUserId(userId).ifPresent(wallet -> {
+            userBalances.put(user.getUsername(), wallet.getBalance());
+            broadcast(SocketMessage.of("BALANCE_UPDATE", "username", user.getUsername(), "balance", wallet.getBalance()));
+        }));
+    }
+
     private static void updateWalletForOrder(DatabaseStore db, String userId, long delta,
                                              DomainEnums.WalletTransactionType type, String description) {
         Wallet wallet = db.wallets().findByUserId(userId).orElseThrow();
@@ -753,6 +769,8 @@ public class AuctionServer {
         wallet.setBalance(wallet.getBalance() + delta);
         if (type == DomainEnums.WalletTransactionType.WIN_PAYMENT) {
             wallet.setTotalSpent(wallet.getTotalSpent() - delta);
+        } else if (type == DomainEnums.WalletTransactionType.DEPOSIT && delta > 0) {
+            wallet.setTotalDeposit(wallet.getTotalDeposit() + delta);
         }
         db.wallets().save(wallet);
         db.walletTransactions().insert(new WalletTransaction(nextId("wt"), userId, type, Math.abs(delta),
@@ -883,6 +901,9 @@ public class AuctionServer {
                 case "REJECT" -> {
                     if (requireRole(DomainEnums.Role.ADMIN)) handleReject(parts);
                 }
+                case "DELETE_PRODUCT" -> {
+                    if (requireRole(DomainEnums.Role.SELLER)) handleSellerDelete(parts);
+                }
                 case "DEPOSIT_REQUEST" -> {
                     if (requireRole(DomainEnums.Role.BIDDER)) handleDeposit(parts);
                 }
@@ -906,6 +927,8 @@ public class AuctionServer {
                             long balance = balanceForUsername(clientName);
                             userBalances.put(clientName, balance);
                             send(out, SocketMessage.of("BALANCE_UPDATE", "username", clientName, "balance", balance));
+                            broadcastBalanceForUserId(order.getBuyerId());
+                            broadcastBalanceForUserId(order.getSellerId());
                             broadcast(orderMessage("ORDER_UPDATE", order));
                         } catch (RuntimeException e) {
                             send(out, "ERROR;Khong cap nhat duoc don hang: " + rootCauseMessage(e));
@@ -1240,6 +1263,36 @@ public class AuctionServer {
             broadcast(SocketMessage.of("REJECT", "auctionId", auctionId, "productName", displayName));
         }
 
+        private void handleSellerDelete(String[] parts) {
+            String productName = value(parts, 1, "");
+            String displayName = productName;
+            String auctionId = productName;
+            synchronized (inventory) {
+                ServerProduct product = inventory.stream()
+                        .filter(item -> item.auctionId.equals(productName) || item.name.equals(productName))
+                        .findFirst()
+                        .orElse(null);
+                if (product == null) {
+                    send(out, "ERROR;Khong tim thay san pham de xoa");
+                    return;
+                }
+                if (!product.seller.equalsIgnoreCase(clientName)) {
+                    send(out, "ERROR;Seller chi duoc xoa san pham cua minh");
+                    return;
+                }
+                displayName = product.name;
+                auctionId = product.auctionId;
+                try {
+                    persistRejected(product);
+                } catch (RuntimeException e) {
+                    send(out, "ERROR;Khong xoa duoc san pham trong MySQL: " + rootCauseMessage(e));
+                    return;
+                }
+                inventory.remove(product);
+            }
+            broadcast(SocketMessage.of("REJECT", "auctionId", auctionId, "productName", displayName));
+        }
+
         private void handleDeposit(String[] parts) {
             long depositAmount = parseLong(value(parts, 1, "0"), 0);
             long balance;
@@ -1311,7 +1364,7 @@ public class AuctionServer {
                         message.value("amount", "0")};
                 case "AUTO_BID" -> new String[] {"AUTO_BID", message.value("auctionId", ""),
                         message.value("maxAmount", "0")};
-                case "APPROVE", "REJECT" -> new String[] {message.type(), message.value("auctionId", "")};
+                case "APPROVE", "REJECT", "DELETE_PRODUCT" -> new String[] {message.type(), message.value("auctionId", "")};
                 case "DEPOSIT_REQUEST", "WITHDRAW_REQUEST" -> new String[] {message.type(), message.value("amount", "0")};
                 case "ORDER_UPDATE" -> new String[] {"ORDER_UPDATE", productNameByOrderId(message.value("orderId", "")),
                         message.value("paymentStatus", "HELD"), message.value("shippingStatus", "WAITING"),

@@ -286,8 +286,10 @@ public final class ClientStateStore {
     }
 
     public synchronized void removeByProductName(String name) {
+        String key = name == null ? "" : name.trim();
         products.stream()
-                .filter(product -> product.getName().equalsIgnoreCase(name))
+                .filter(product -> product.getName().equalsIgnoreCase(key)
+                        || auctionByProductId(product.getId()).map(auction -> auction.getId().equals(key)).orElse(false))
                 .findFirst()
                 .ifPresent(product -> {
                     List<String> auctionIds = auctions.stream()

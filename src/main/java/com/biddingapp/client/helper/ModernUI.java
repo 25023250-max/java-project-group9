@@ -31,6 +31,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 public final class ModernUI {
@@ -40,6 +42,7 @@ public final class ModernUI {
 
     private static final NumberFormat MONEY_FORMAT = NumberFormat.getInstance(new Locale("vi", "VN"));
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM HH:mm");
+    private static final Map<String, Image> IMAGE_CACHE = new ConcurrentHashMap<>();
 
     private ModernUI() {
     }
@@ -302,29 +305,41 @@ public final class ModernUI {
         imageView.setFitWidth(width);
         imageView.setFitHeight(height);
         imageView.setPreserveRatio(true);
+        imageView.setSmooth(true);
+        imageView.setCache(true);
         if (source == null || source.isBlank()) {
             return imageView;
         }
         try {
-            Image embeddedImage = embeddedImage(source, width, height);
+            Image embeddedImage = cachedEmbeddedImage(source, width, height);
             if (embeddedImage != null) {
                 imageView.setImage(embeddedImage);
                 return imageView;
             }
 
             if (source.startsWith("http://") || source.startsWith("https://")) {
-                imageView.setImage(new Image(source, width, height, true, true, true));
+                imageView.setImage(IMAGE_CACHE.computeIfAbsent(cacheKey(source, width, height),
+                        key -> new Image(source, width, height, true, true, true)));
                 return imageView;
             }
 
             File file = new File(source);
             if (file.exists()) {
-                imageView.setImage(new Image(file.toURI().toString(), width, height, true, true));
+                String uri = file.toURI().toString();
+                imageView.setImage(IMAGE_CACHE.computeIfAbsent(cacheKey(uri, width, height),
+                        key -> new Image(uri, width, height, true, true)));
             }
         } catch (Exception ignored) {
             imageView.setImage(null);
         }
         return imageView;
+    }
+
+    private static Image cachedEmbeddedImage(String source, double width, double height) {
+        if (!source.startsWith("image-data:")) {
+            return null;
+        }
+        return IMAGE_CACHE.computeIfAbsent(cacheKey(source, width, height), key -> embeddedImage(source, width, height));
     }
 
     private static Image embeddedImage(String source, double width, double height) {
@@ -343,6 +358,10 @@ public final class ModernUI {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private static String cacheKey(String source, double width, double height) {
+        return source + "|" + Math.round(width) + "x" + Math.round(height);
     }
 
     private static String shortImageLabel(String source) {

@@ -167,7 +167,7 @@ public class AdminController {
                 ModernUI.column("Tổng giao dịch", 120, u -> String.valueOf(userOrders(u))),
                 ModernUI.badgeColumn("Trạng thái", 120, u -> ModernUI.statusText(u.getStatus())),
                 ModernUI.column("Ngày tạo", 130, u -> ModernUI.dateTime(u.getCreatedAt())),
-                ModernUI.column("Hành động", 170, u -> "Chi tiết / Khóa / Cảnh cáo"));
+                ModernUI.column("Hành động", 170, u -> "Chi tiết / Khóa / Mở khóa"));
         userTable.setItems(store.users());
 
         Button detail = ModernUI.secondaryButton("Xem chi tiết");
@@ -185,15 +185,7 @@ public class AdminController {
             log("UNLOCK_USER", "Mở khóa tài khoản " + user.getEmail());
             refreshVisible();
         }));
-        Button warn = ModernUI.secondaryButton("Cảnh cáo");
-        warn.setOnAction(event -> selectedUserAction(user -> {
-            user.setStatus(DomainEnums.UserStatus.WARNED);
-            notificationService.notifyUser(user.getId(), "Cảnh báo tài khoản", "Admin đã gửi cảnh báo hành vi.",
-                    DomainEnums.NotificationType.SYSTEM);
-            log("WARN_USER", "Cảnh cáo tài khoản " + user.getEmail());
-            refreshVisible();
-        }));
-        HBox actions = new HBox(10, detail, lock, unlock, warn);
+        HBox actions = new HBox(10, detail, lock, unlock);
 
         VBox content = new VBox(14, actions, userTable);
         root.setCenter(wrap(ModernUI.page("Quản lý người dùng", "Kiểm tra hồ sơ, ví, giao dịch và trạng thái tài khoản.", content)));
@@ -213,13 +205,19 @@ public class AdminController {
 
         auctionDetail = new VBox(12);
         auctionDetail.getStyleClass().add("card");
-        auctionDetail.setPrefWidth(350);
+        auctionDetail.setMinWidth(430);
+        auctionDetail.setPrefWidth(460);
         updateAuctionDetail(null);
         refreshAuctionCards();
 
-        HBox layout = new HBox(14, gridScroll, auctionDetail);
+        ScrollPane detailScroll = ModernUI.scroll(auctionDetail);
+        detailScroll.setFitToHeight(false);
+        detailScroll.setMinWidth(450);
+        detailScroll.setPrefWidth(480);
+
+        HBox layout = new HBox(14, gridScroll, detailScroll);
         HBox.setHgrow(layout.getChildren().get(0), Priority.ALWAYS);
-        root.setCenter(wrap(ModernUI.page("Trung tâm giám sát", "Duyệt, từ chối, hủy phiên, khóa sản phẩm và cảnh báo.", layout)));
+        root.setCenter(wrap(ModernUI.page("Trung tâm giám sát", "Duyệt, từ chối, hủy phiên và khóa sản phẩm.", layout)));
     }
 
     private void showAuctionResults() {
@@ -368,12 +366,14 @@ public class AdminController {
         com.biddingapp.model.Product product = product(auction);
         User seller = store.userById(product.getSellerId()).orElse(null);
         ListView<String> bidHistory = new ListView<>();
-        bidHistory.setPrefHeight(140);
-        bidHistory.getItems().setAll(store.bids().stream()
+        bidHistory.setMinHeight(190);
+        bidHistory.setPrefHeight(240);
+        List<String> bidRows = store.bids().stream()
                 .filter(b -> b.getAuctionId().equals(auction.getId()))
                 .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
                 .map(b -> userName(b.getBidderId()) + " - " + ModernUI.money(b.getAmount()) + " - " + ModernUI.dateTime(b.getCreatedAt()))
-                .toList());
+                .toList();
+        bidHistory.getItems().setAll(bidRows.isEmpty() ? List.of("Chưa có lượt bid") : bidRows);
         ListView<String> bidders = new ListView<>();
         bidders.setPrefHeight(90);
         bidders.getItems().setAll(store.bids().stream()
@@ -407,20 +407,12 @@ public class AdminController {
             }
         }));
         Button lock = ModernUI.secondaryButton("Khóa sản phẩm");
-        lock.setOnAction(event -> {
-            product.setStatus(DomainEnums.ProductStatus.CANCELLED);
-            auction.setStatus(DomainEnums.AuctionStatus.CANCELLED);
+        lock.setOnAction(event -> runAction(() -> {
+            if (Launcher.socketClient != null) {
+                Launcher.socketClient.sendCommand("REJECT", "auctionId", auction.getId(), "reason", "Admin khoa san pham.");
+            }
             log("LOCK_PRODUCT", "Khóa sản phẩm " + product.getName());
-            refreshVisible();
-        });
-        Button warnSeller = ModernUI.secondaryButton("Cảnh báo Seller");
-        warnSeller.setOnAction(event -> {
-            notificationService.notifyUser(product.getSellerId(), "Cảnh báo từ Admin", "Vui lòng kiểm tra phiên " + product.getName(),
-                    DomainEnums.NotificationType.SYSTEM);
-            log("WARN_SELLER", product.getName());
-            showInfo("Đã gửi cảnh báo", "Seller đã nhận thông báo.");
-        });
-
+        }));
         auctionDetail.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new javafx.scene.control.Label("Sản phẩm: " + product.getName()),
                 new javafx.scene.control.Label("Mô tả: " + product.getDescription()),
@@ -431,8 +423,8 @@ public class AdminController {
                 new javafx.scene.control.Label("Giá hiện tại: " + ModernUI.money(auction.getCurrentPrice())),
                 new javafx.scene.control.Label("Người dẫn đầu: " + leaderName(auction)),
                 new javafx.scene.control.Label("Người thắng: " + (auction.getWinnerId() == null ? "--" : userName(auction.getWinnerId()))),
-                new javafx.scene.control.Label("Lịch sử bid"), bidHistory,
-                approve, reject, cancel, lock, warnSeller);
+                new javafx.scene.control.Label("Lịch sử bid gần nhất"), bidHistory,
+                approve, reject, cancel, lock);
         int historyIndex = auctionDetail.getChildren().indexOf(bidHistory);
         if (historyIndex >= 0) {
             auctionDetail.getChildren().add(historyIndex - 1, bidders);

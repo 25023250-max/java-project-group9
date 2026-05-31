@@ -242,7 +242,6 @@ public class BidderController {
         VBox.setVgrow(marketScroll, Priority.ALWAYS);
         HBox layout = new HBox(14, marketArea, detailScroll);
         HBox.setHgrow(layout.getChildren().get(0), Priority.ALWAYS);
-        requestServerReload();
         refreshMarket();
         root.setCenter(wrap(ModernUI.page("Sàn đấu giá", "Tìm kiếm, theo dõi và đặt giá sản phẩm đang hoạt động.", layout)));
     }
@@ -1259,6 +1258,30 @@ public class BidderController {
         alert.showAndWait();
     }
 
+    private void showAuctionNotice(String title, String content, String iconText) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+
+        Label icon = new Label(iconText);
+        icon.setStyle("-fx-font-size: 34px;");
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #111827;");
+        Label contentLabel = new Label(content);
+        contentLabel.setWrapText(true);
+        contentLabel.setMaxWidth(360);
+        contentLabel.setStyle("-fx-text-fill: #475569;");
+        Button action = ModernUI.primaryButton("Về danh sách");
+        action.setOnAction(event -> alert.close());
+
+        VBox box = new VBox(12, icon, titleLabel, contentLabel, action);
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(18));
+        alert.getDialogPane().setContent(box);
+        alert.getDialogPane().setPrefWidth(420);
+        alert.show();
+    }
+
     private void showError(String content) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle("Lỗi");
@@ -1395,7 +1418,16 @@ public class BidderController {
             notifyAuctionResult(prod, winner, price, participated, currentBidderWon);
             refreshVisible();
             if (currentBidderWon) {
+                showAuctionNotice("CHÚC MỪNG CHIẾN THẮNG!",
+                        "Bạn đã đấu giá thành công với mức giá " + ModernUI.money(price) + ".",
+                        "🏆");
                 showWins();
+            } else if (participated) {
+                showAuctionNotice("PHIÊN ĐẤU GIÁ KẾT THÚC",
+                        hasNoWinner(winner)
+                                ? "Phiên đấu giá đã kết thúc, chưa có người thắng."
+                                : "Sản phẩm đã thuộc về " + winner + " ở mức giá " + ModernUI.money(price) + ".",
+                        "⬢");
             }
         });
     }

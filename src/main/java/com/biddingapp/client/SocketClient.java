@@ -194,6 +194,9 @@ public class SocketClient {
             case "ORDER_UPDATE" -> controller.onOrderUpdated(
                     message.value("productName", "--"), message.value("paymentStatus", "HELD"),
                     message.value("shippingStatus", "WAITING"), message.value("orderStatus", "AWAITING_PAYMENT"));
+            case "BALANCE_UPDATE" -> {
+                if (isCurrentUserBalanceUpdate(message)) controller.updateBalanceFromServer(message.longValue("balance", 0));
+            }
             case "POST_PRODUCT_OK" -> controller.onServerNotice("May chu da nhan san pham",
                     message.value("productName", "San pham") + " dang cho admin duyet.");
             case "ERROR" -> controller.onServerError(message.value("message", "Co loi tu may chu."));

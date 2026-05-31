@@ -11,6 +11,8 @@ import com.biddingapp.model.DomainEnums;
 import com.biddingapp.model.Notification;
 import com.biddingapp.model.Order;
 import com.biddingapp.model.User;
+import com.biddingapp.model.Wallet;
+import com.biddingapp.model.WalletTransaction;
 import com.biddingapp.service.AuctionService;
 import com.biddingapp.client.state.ClientStateStore;
 import com.biddingapp.service.DomainMapper;
@@ -68,6 +70,7 @@ public class SellerController {
     private final Button btnPostProduct = new Button("Đăng sản phẩm");
     private final Button btnMyProducts = new Button("Sản phẩm của tôi");
     private final Button btnWinner = new Button("Người thắng");
+    private final Button btnWallet = new Button("Ví tiền");
     private final Button btnNotifications = new Button("Thông báo");
     private TextField txtName;
     private ComboBox<String> cbCategory;
@@ -93,6 +96,7 @@ public class SellerController {
     private VBox productDetail;
     private String selectedProductAuctionId;
     private TableView<Order> orderTable;
+    private TableView<WalletTransaction> walletTable;
     private TilePane orderGrid;
     private VBox orderDetail;
     private String selectedSellerOrderId;
@@ -102,12 +106,13 @@ public class SellerController {
     @FXML
     public void initialize() {
         root.setLeft(ModernUI.sidebar("AUCTION PRO SELLER", displayName("seller"), "Người bán",
-                btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications));
+                btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications));
 
         btnDashboard.setOnAction(event -> showDashboard());
         btnPostProduct.setOnAction(event -> showPostProduct());
         btnMyProducts.setOnAction(event -> showMyProducts());
         btnWinner.setOnAction(event -> showWinnerManagement());
+        btnWallet.setOnAction(event -> showWallet());
         btnNotifications.setOnAction(event -> showNotificationsModern());
 
         if (Launcher.socketClient != null) {
@@ -122,7 +127,8 @@ public class SellerController {
 
     private void showDashboard() {
         dashboardVisible = true;
-        ModernUI.setActive(btnDashboard, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
+        walletTable = null;
+        ModernUI.setActive(btnDashboard, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications);
         auctionService.refreshAuctionStatuses();
 
         List<Auction> sellerAuctions = sellerAuctions();
@@ -202,7 +208,8 @@ public class SellerController {
 
     private void showPostProduct() {
         dashboardVisible = false;
-        ModernUI.setActive(btnPostProduct, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
+        walletTable = null;
+        ModernUI.setActive(btnPostProduct, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications);
 
         txtName = new TextField();
         txtName.setPromptText("Ví dụ: Leica M6 Classic");
@@ -284,7 +291,8 @@ public class SellerController {
 
     private void showMyProducts() {
         dashboardVisible = false;
-        ModernUI.setActive(btnMyProducts, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
+        walletTable = null;
+        ModernUI.setActive(btnMyProducts, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications);
 
         myProductsTable = null;
         myProductsGrid = new TilePane();
@@ -298,18 +306,25 @@ public class SellerController {
 
         productDetail = new VBox(12);
         productDetail.getStyleClass().add("card");
-        productDetail.setPrefWidth(360);
+        productDetail.setMinWidth(430);
+        productDetail.setPrefWidth(460);
         updateProductDetail(null);
         refreshMyProductCards();
 
-        HBox layout = new HBox(14, gridScroll, productDetail);
+        ScrollPane detailScroll = ModernUI.scroll(productDetail);
+        detailScroll.setFitToHeight(false);
+        detailScroll.setMinWidth(450);
+        detailScroll.setPrefWidth(480);
+
+        HBox layout = new HBox(14, gridScroll, detailScroll);
         HBox.setHgrow(layout.getChildren().get(0), Priority.ALWAYS);
         root.setCenter(wrap(ModernUI.page("Sản phẩm của tôi", "Quản lý sản phẩm, trạng thái duyệt và lượt bid.", layout)));
     }
 
     private void showWinnerManagement() {
         dashboardVisible = false;
-        ModernUI.setActive(btnWinner, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
+        walletTable = null;
+        ModernUI.setActive(btnWinner, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications);
 
         orderTable = null;
         orderGrid = new TilePane();
@@ -327,14 +342,52 @@ public class SellerController {
         updateOrderDetail(null);
         refreshOrderTable();
 
-        HBox layout = new HBox(14, gridScroll, orderDetail);
+        ScrollPane detailScroll = ModernUI.scroll(orderDetail);
+        detailScroll.setFitToHeight(false);
+        detailScroll.setMinWidth(400);
+        detailScroll.setPrefWidth(430);
+
+        HBox layout = new HBox(14, gridScroll, detailScroll);
         HBox.setHgrow(layout.getChildren().get(0), Priority.ALWAYS);
         root.setCenter(wrap(ModernUI.page("Người thắng & giao dịch", "Xem thông tin người thắng, xác nhận thanh toán, giao hàng và xử lý sự cố.", layout)));
     }
 
+    private void showWallet() {
+        dashboardVisible = false;
+        orderGrid = null;
+        orderTable = null;
+        myProductsGrid = null;
+        myProductsTable = null;
+        ModernUI.setActive(btnWallet, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications);
+
+        Wallet wallet = wallet();
+        long paidRevenue = sellerOrders().stream()
+                .filter(order -> order.getPaymentStatus() == DomainEnums.PaymentStatus.PAID
+                        || order.getOrderStatus() == DomainEnums.OrderStatus.COMPLETED)
+                .mapToLong(Order::getFinalPrice)
+                .sum();
+        HBox stats = new HBox(14,
+                ModernUI.statCard("B", "Số dư ví", ModernUI.money(wallet.getBalance()), "Tiền đã nhận từ buyer", "tone-green"),
+                ModernUI.statCard("R", "Đã nhận", ModernUI.money(paidRevenue), "Đơn đã thanh toán", "tone-blue"),
+                ModernUI.statCard("W", "Có thể rút", ModernUI.money(wallet.getBalance()), "Số dư hiện tại", "tone-purple"));
+
+        walletTable = new TableView<>();
+        ModernUI.setupTable(walletTable, "Chưa có giao dịch ví", "Khi buyer thanh toán, tiền sẽ vào ví seller tại đây.");
+        walletTable.getColumns().addAll(
+                ModernUI.column("Loại", 170, tx -> ModernUI.walletTypeText(tx.getType())),
+                ModernUI.column("Số tiền", 150, tx -> ModernUI.money(tx.getAmount())),
+                ModernUI.column("Mô tả", 360, WalletTransaction::getDescription),
+                ModernUI.column("Thời gian", 150, tx -> ModernUI.dateTime(tx.getCreatedAt())));
+        refreshWallet();
+
+        VBox content = new VBox(16, stats, ModernUI.section("Lịch sử ví seller", walletTable));
+        root.setCenter(wrap(ModernUI.page("Ví tiền seller", "Tiền thanh toán từ bidder sẽ được cộng vào ví người bán.", content)));
+    }
+
     private void showNotifications() {
         dashboardVisible = false;
-        ModernUI.setActive(btnNotifications, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
+        walletTable = null;
+        ModernUI.setActive(btnNotifications, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications);
         ListView<String> notifications = new ListView<>();
         notifications.getItems().setAll(notificationService.forUser(currentUserId()).stream()
                 .map(n -> ModernUI.dateTime(n.getCreatedAt()) + " - " + n.getTitle() + ": " + n.getContent())
@@ -345,7 +398,8 @@ public class SellerController {
 
     private void showNotificationsModern() {
         dashboardVisible = false;
-        ModernUI.setActive(btnNotifications, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnNotifications);
+        walletTable = null;
+        ModernUI.setActive(btnNotifications, btnDashboard, btnPostProduct, btnMyProducts, btnWinner, btnWallet, btnNotifications);
         List<Notification> notifications = notificationService.forUser(currentUserId());
         VBox cards = new VBox(10);
         if (notifications.isEmpty()) {
@@ -356,7 +410,7 @@ public class SellerController {
         }
         HBox summary = new HBox(14,
                 ModernUI.statCard("S", "Thanh cong", String.valueOf(countNotifications(notifications, DomainEnums.NotificationType.AUCTION)), "Phien / don hang", "tone-green"),
-                ModernUI.statCard("W", "Canh bao", String.valueOf(countNotifications(notifications, DomainEnums.NotificationType.REPORT)), "Khieu nai / su co", "tone-amber"),
+                ModernUI.statCard("B", "Bid", String.valueOf(countNotifications(notifications, DomainEnums.NotificationType.BID)), "Cap nhat dau gia", "tone-amber"),
                 ModernUI.statCard("U", "He thong", String.valueOf(countNotifications(notifications, DomainEnums.NotificationType.SYSTEM)), "Admin / san pham", "tone-blue"));
         root.setCenter(wrap(ModernUI.page("Thong bao", "Phan loai theo thanh cong, canh bao va cap nhat he thong.",
                 new VBox(14, summary, ModernUI.section("Hop thu realtime", cards)))));
@@ -368,7 +422,7 @@ public class SellerController {
 
     private VBox notificationCard(Notification notification) {
         String category = switch (notification.getType()) {
-            case REPORT, BID -> "Canh bao";
+            case BID -> "Canh bao";
             case AUCTION, PAYMENT, SHIPPING -> "Thanh cong";
             default -> "Cap nhat he thong";
         };
@@ -400,6 +454,7 @@ public class SellerController {
         }
         User buyer = user(order.getBuyerId()).orElse(null);
         User seller = user(order.getSellerId()).orElse(null);
+        ListView<String> bidHistory = bidHistoryList(order.getAuctionId(), 220);
         Button confirmPayment = ModernUI.primaryButton("Xác nhận giao dịch");
         confirmPayment.setOnAction(event -> showInfo("Giao dịch", "Trạng thái hiện tại: " + ModernUI.statusText(order.getPaymentStatus())));
         Button ship = ModernUI.primaryButton("Xác nhận đã giao hàng");
@@ -407,11 +462,6 @@ public class SellerController {
         ship.setOnAction(event -> {
             requestOrderAction(order, "SHIP");
         });
-        Button report = ModernUI.dangerButton("Báo cáo vấn đề");
-        report.setOnAction(event -> {
-            requestOrderAction(order, "DISPUTE");
-        });
-
         orderDetail.getChildren().addAll(title,
                 ModernUI.imageBox(imageToken(store.auctionById(order.getAuctionId()).orElse(null))),
                 new Label("Sản phẩm: " + orderProductName(order)),
@@ -426,7 +476,8 @@ public class SellerController {
                 new Label("Thanh toán: " + ModernUI.statusText(order.getPaymentStatus())),
                 new Label("Giao hàng: " + ModernUI.statusText(order.getShippingStatus())),
                 new Label("Giao dịch: " + ModernUI.statusText(order.getOrderStatus())),
-                confirmPayment, ship, report);
+                new Label("Lịch sử bid gần nhất"), bidHistory,
+                confirmPayment, ship);
     }
 
     private void updateProductDetail(Auction auction) {
@@ -440,13 +491,7 @@ public class SellerController {
         }
 
         com.biddingapp.model.Product product = product(auction);
-        ListView<String> bidHistory = new ListView<>();
-        bidHistory.setPrefHeight(150);
-        bidHistory.getItems().setAll(store.bids().stream()
-                .filter(b -> b.getAuctionId().equals(auction.getId()))
-                .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
-                .map(b -> userName(b.getBidderId()) + " - " + ModernUI.money(b.getAmount()) + " - " + ModernUI.dateTime(b.getCreatedAt()))
-                .toList());
+        ListView<String> bidHistory = bidHistoryList(auction.getId(), 240);
         ListView<String> bidders = new ListView<>();
         bidders.setPrefHeight(90);
         bidders.getItems().setAll(store.bids().stream()
@@ -458,6 +503,10 @@ public class SellerController {
 
         Label chartLabel = new Label("Biểu đồ bid của sản phẩm");
         chartLabel.getStyleClass().add("section-title");
+        Button deleteProduct = ModernUI.dangerButton("Xóa sản phẩm");
+        deleteProduct.setDisable(auction.getStatus() == DomainEnums.AuctionStatus.AWAITING_PAYMENT
+                || auction.getStatus() == DomainEnums.AuctionStatus.COMPLETED);
+        deleteProduct.setOnAction(event -> deleteProduct(auction));
         productDetail.getChildren().addAll(title, ModernUI.imageBox(product.getImage()),
                 new Label("Sản phẩm: " + product.getName()),
                 new Label("Mô tả: " + product.getDescription()),
@@ -472,7 +521,37 @@ public class SellerController {
                 new Label("Bắt đầu: " + ModernUI.dateTime(auction.getStartTime())),
                 new Label("Kết thúc: " + ModernUI.dateTime(auction.getEndTime())),
                 chartLabel, bidTrendChart(auction),
-                new Label("Lịch sử bid"), bidHistory);
+                new Label("Lịch sử bid gần nhất"), bidHistory,
+                deleteProduct);
+    }
+
+    private void deleteProduct(Auction auction) {
+        if (Launcher.socketClient == null || !Launcher.socketClient.isConnected()) {
+            showError("Chua ket noi server dau gia.");
+            return;
+        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Xóa sản phẩm");
+        confirm.setHeaderText("Bạn có chắc muốn xóa sản phẩm này?");
+        confirm.setContentText("Sản phẩm sẽ bị xóa khỏi trang seller, bidder và admin.");
+        confirm.showAndWait().ifPresent(response -> {
+            if (response == javafx.scene.control.ButtonType.OK) {
+                Launcher.socketClient.sendCommand("DELETE_PRODUCT", "auctionId", auction.getId());
+            }
+        });
+    }
+
+    private ListView<String> bidHistoryList(String auctionId, double height) {
+        ListView<String> bidHistory = new ListView<>();
+        bidHistory.setMinHeight(Math.max(170, height - 40));
+        bidHistory.setPrefHeight(height);
+        List<String> rows = store.bids().stream()
+                .filter(b -> b.getAuctionId().equals(auctionId))
+                .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
+                .map(b -> userName(b.getBidderId()) + " - " + ModernUI.money(b.getAmount()) + " - " + ModernUI.dateTime(b.getCreatedAt()))
+                .toList();
+        bidHistory.getItems().setAll(rows.isEmpty() ? List.of("Chưa có lượt bid") : rows);
+        return bidHistory;
     }
 
     private void requestOrderAction(Order order, String action) {
@@ -606,6 +685,9 @@ public class SellerController {
         if (orderGrid != null) {
             refreshOrderTable();
         }
+        if (walletTable != null) {
+            refreshWallet();
+        }
     }
 
     private void refreshRealtimeTick() {
@@ -616,6 +698,19 @@ public class SellerController {
         if (orderTable != null) {
             orderTable.refresh();
         }
+        if (walletTable != null) {
+            walletTable.refresh();
+        }
+    }
+
+    private void refreshWallet() {
+        if (walletTable == null) {
+            return;
+        }
+        walletTable.setItems(FXCollections.observableArrayList(store.walletTransactions().stream()
+                .filter(tx -> tx.getUserId().equals(currentUserId()))
+                .sorted(Comparator.comparing(WalletTransaction::getCreatedAt).reversed())
+                .toList()));
     }
 
     private void refreshMyProductsTable() {
@@ -812,6 +907,10 @@ public class SellerController {
                 .toList();
     }
 
+    private Wallet wallet() {
+        return store.walletByUserId(currentUserId()).orElseThrow();
+    }
+
     private boolean isSellerProduct(String productId) {
         return store.productById(productId)
                 .map(product -> product.getSellerId().equals(currentUserId())
@@ -992,6 +1091,30 @@ public class SellerController {
         alert.showAndWait();
     }
 
+    private void showAuctionNotice(String title, String content, String iconText) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+
+        Label icon = new Label(iconText);
+        icon.setStyle("-fx-font-size: 34px;");
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #111827;");
+        Label contentLabel = new Label(content);
+        contentLabel.setWrapText(true);
+        contentLabel.setMaxWidth(360);
+        contentLabel.setStyle("-fx-text-fill: #475569;");
+        Button action = ModernUI.primaryButton("Về danh sách");
+        action.setOnAction(event -> alert.close());
+
+        VBox box = new VBox(12, icon, titleLabel, contentLabel, action);
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(18));
+        alert.getDialogPane().setContent(box);
+        alert.getDialogPane().setPrefWidth(420);
+        alert.show();
+    }
+
     private void showError(String content) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle("Lỗi dữ liệu");
@@ -1008,6 +1131,9 @@ public class SellerController {
                 notificationService.notifyUser(currentUserId(), "Phien ket thuc khong co bid",
                         prodName + " da ket thuc, khong co ai tra gia. San pham khong ban duoc.",
                         DomainEnums.NotificationType.AUCTION);
+                showAuctionNotice("PHIÊN ĐẤU GIÁ KẾT THÚC",
+                        prodName + " đã kết thúc nhưng chưa có người thắng.",
+                        "⬢");
                 refreshVisibleTables();
                 return;
             }
@@ -1015,6 +1141,9 @@ public class SellerController {
             notificationService.notifyUser(currentUserId(), "Phiên đã kết thúc",
                     prodName + " có người thắng " + winner + " với giá " + ModernUI.money(amount),
                     DomainEnums.NotificationType.AUCTION);
+            showAuctionNotice("PHIÊN ĐẤU GIÁ KẾT THÚC",
+                    prodName + " đã thuộc về " + winner + " ở mức giá " + ModernUI.money(amount) + ".",
+                    "⬢");
             refreshVisibleTables();
         });
     }
@@ -1092,6 +1221,25 @@ public class SellerController {
 
     public void onServerError(String message) {
         Platform.runLater(() -> showError(message));
+    }
+
+    public void updateBalanceFromServer(long balance) {
+        Platform.runLater(() -> {
+            store.walletByUserId(currentUserId()).ifPresent(wallet -> {
+                long delta = balance - wallet.getBalance();
+                wallet.setBalance(balance);
+                if (delta != 0) {
+                    store.walletTransactions().add(new WalletTransaction(store.nextId("tx"), currentUserId(),
+                            delta > 0 ? DomainEnums.WalletTransactionType.DEPOSIT : DomainEnums.WalletTransactionType.ORDER_REFUND,
+                            Math.abs(delta),
+                            delta > 0 ? "Nhan thanh toan tu bidder" : "Hoan tien don hang",
+                            LocalDateTime.now()));
+                }
+            });
+            if (walletTable != null) {
+                showWallet();
+            }
+        });
     }
 
     private boolean hasNoWinner(String winner) {
