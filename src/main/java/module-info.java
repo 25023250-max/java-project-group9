@@ -9,6 +9,7 @@ module com.biddingapp {
 
     // 1. Cho phép FXML truy cập vào các Controller
     opens com.biddingapp.client.controller to javafx.fxml;
+    opens com.biddingapp.common.network to com.fasterxml.jackson.databind;
 
     // 2. Export package chứa Launcher và các Controller
     exports com.biddingapp.client.view;

@@ -8,7 +8,7 @@ public class AdminLog {
     private String action;
     private String description;
     private LocalDateTime createdAt;
-
+// Hòa đẹp trai và hoan bú lồn
     public AdminLog(String id, String adminId, String action, String description, LocalDateTime createdAt) {
         this.id = id;
         this.adminId = adminId;
