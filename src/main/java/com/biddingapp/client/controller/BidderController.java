@@ -1006,9 +1006,6 @@ public class BidderController {
     private void refreshRealtimeTick() {
         auctionService.refreshAuctionStatuses();
         if (dashboardVisible) {
-            double scroll = currentScrollValue();
-            showDashboard();
-            restoreScrollValue(scroll);
             return;
         }
         if (marketGrid != null) {
