@@ -79,9 +79,10 @@ java-project-group9/
 |   |   |   `-- service/      # Auction, wallet, order, notification service
 |   |   `-- resources/
 |   `-- test/java/            # Unit test JUnit 5
-|-- target/
+|-- jars/
 |   |-- biddingapp-client.jar
 |   `-- biddingapp-server.jar
+|-- target/                  # Thu muc Maven build, khong day len GitHub
 |-- pom.xml
 |-- mvnw
 `-- mvnw.cmd
@@ -102,8 +103,8 @@ Module chinh:
 Sau khi build thanh cong, cac file `.jar` nam tai:
 
 ```text
-target/biddingapp-server.jar
-target/biddingapp-client.jar
+jars/biddingapp-server.jar
+jars/biddingapp-client.jar
 ```
 
 Trong repository hien tai, 2 file nay da duoc dua len GitHub de co the tai ve va chay tren may khac.
@@ -147,7 +148,7 @@ password: rong
 Neu MySQL root co mat khau, truyen them bien VM khi chay server:
 
 ```powershell
-java "-Dbiddingapp.db.password=MAT_KHAU_MYSQL" -jar .\target\biddingapp-server.jar
+java "-Dbiddingapp.db.password=MAT_KHAU_MYSQL" -jar .\jars\biddingapp-server.jar
 ```
 
 ### Buoc 2: Chay server tren may chinh
@@ -155,13 +156,13 @@ java "-Dbiddingapp.db.password=MAT_KHAU_MYSQL" -jar .\target\biddingapp-server.j
 Dung terminal tai thu muc goc du an:
 
 ```powershell
-java -jar .\target\biddingapp-server.jar
+java -jar .\jars\biddingapp-server.jar
 ```
 
 Neu MySQL co mat khau:
 
 ```powershell
-java "-Dbiddingapp.db.password=MAT_KHAU_MYSQL" -jar .\target\biddingapp-server.jar
+java "-Dbiddingapp.db.password=MAT_KHAU_MYSQL" -jar .\jars\biddingapp-server.jar
 ```
 
 Khi server chay dung, terminal se hien server dang lang nghe port `1234`.
@@ -171,10 +172,10 @@ Khi server chay dung, terminal se hien server dang lang nghe port `1234`.
 Tren may client, mo terminal tai thu muc chua project hoac chua file jar, chay:
 
 ```powershell
-java "-Dbiddingapp.server.host=26.52.25.220" "-Dbiddingapp.server.port=1234" -jar .\target\biddingapp-client.jar
+java "-Dbiddingapp.server.host=26.52.25.220" "-Dbiddingapp.server.port=1234" -jar .\jars\biddingapp-client.jar
 ```
 
-Neu chi copy file `biddingapp-client.jar` ra ngoai thu muc `target`, chay:
+Neu chi copy file `biddingapp-client.jar` ra ngoai thu muc `jars`, chay:
 
 ```powershell
 java "-Dbiddingapp.server.host=26.52.25.220" "-Dbiddingapp.server.port=1234" -jar .\biddingapp-client.jar

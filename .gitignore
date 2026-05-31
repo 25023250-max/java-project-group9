@@ -1,10 +1,25 @@
 target/
+build/
+out/
+bin/
+dist/
+*.class
+*.log
+*.tmp
+*.bak
+*.swp
+*.jar
 !.mvn/wrapper/maven-wrapper.jar
+!jars/
+!jars/*.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
+.env
+.env.*
 
 ### IntelliJ IDEA ###
+.idea/
 .idea/modules.xml
 .idea/jarRepositories.xml
 .idea/compiler.xml
@@ -25,10 +40,8 @@ target/
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/
-/dist/
 /nbdist/
 /.nb-gradle/
-build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
