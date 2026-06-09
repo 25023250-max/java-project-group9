@@ -4,11 +4,11 @@ const wedding = {
   date: "2026-06-15T17:30:00+07:00",
   dateLong: "Thứ Hai, 15 tháng 6, 2026",
   photos: {
-    hero: "assets/wedding-hero.png",
-    story: "assets/wedding-hero.png",
-    gallery1: "assets/wedding-hero.png",
-    gallery2: "assets/wedding-hero.png",
-    gallery3: "assets/wedding-hero.png"
+    hero: "assets/wedding-photo.jpg?v=1",
+    story: "assets/wedding-photo.jpg?v=1",
+    gallery1: "assets/wedding-photo.jpg?v=1",
+    gallery2: "assets/wedding-photo.jpg?v=1",
+    gallery3: "assets/wedding-photo.jpg?v=1"
   }
 };
 
