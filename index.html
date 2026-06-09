@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#9d4d66">
+  <meta name="description" content="Trân trọng kính mời quý khách đến chung vui trong ngày cưới của Hòa và Mai.">
+  <title>Thiệp cưới của Hòa và Mai</title>
+
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Thiệp cưới Hòa & Mai">
+  <meta property="og:url" content="https://25023250-max.github.io/java-project-group9/">
+  <meta property="og:title" content="Thiệp cưới của Hòa và Mai">
+  <meta property="og:description" content="Trân trọng kính mời quý khách!">
+  <meta property="og:image" content="https://25023250-max.github.io/java-project-group9/assets/wedding-hero-custom.png?v=2">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1730">
+  <meta property="og:image:height" content="909">
+  <meta property="og:image:alt" content="Ảnh cưới của Hòa và Mai">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Thiệp cưới của Hòa và Mai">
+  <meta name="twitter:description" content="Trân trọng kính mời quý khách!">
+  <meta name="twitter:image" content="https://25023250-max.github.io/java-project-group9/assets/wedding-hero-custom.png?v=2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Bonheur+Royale&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="page-loader" aria-hidden="true">
+    <span>H</span><i></i><span>M</span>
+  </div>
+
+  <header class="topbar">
+    <a class="monogram" href="#home" aria-label="Về đầu trang">H<span>&</span>M</a>
+    <button class="menu-toggle" type="button" aria-label="Mở menu" aria-expanded="false">
+      <span></span><span></span>
+    </button>
+    <nav class="nav-links" aria-label="Điều hướng chính">
+      <a href="#story">Câu chuyện</a>
+      <a href="#event">Hôn lễ</a>
+      <a href="#gallery">Khoảnh khắc</a>
+      <a class="nav-rsvp" href="#rsvp">Xác nhận tham dự</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-image" data-photo="hero" role="img" aria-label="Cô dâu chú rể trong khu vườn"></div>
+      <div class="hero-shade"></div>
+      <div class="hero-copy">
+        <p class="eyebrow reveal">Save the date</p>
+        <h1 class="reveal"><span data-groom>Hòa</span> <i>&</i> <span data-bride>Mai</span></h1>
+        <p class="hero-date reveal" data-date-long>Thứ Hai, 15 tháng 6, 2026</p>
+        <div class="hero-actions reveal">
+          <a class="button button-light" href="#event">Xem thiệp mời</a>
+          <button class="sound-button" type="button" aria-label="Bật nhạc nền">
+            <span class="sound-icon">♪</span>
+            <span class="sound-text">Giai điệu của chúng mình</span>
+          </button>
+        </div>
+      </div>
+      <a class="scroll-cue" href="#intro" aria-label="Cuộn xuống">
+        <span>Cuộn để khám phá</span><i></i>
+      </a>
+    </section>
+
+    <section class="intro section" id="intro">
+      <div class="botanical botanical-left" aria-hidden="true"></div>
+      <p class="eyebrow reveal">Trân trọng kính mời</p>
+      <h2 class="display-title reveal">Ngày mình<br><em>chung đôi</em></h2>
+      <p class="intro-text reveal">
+        Tình yêu không làm thế giới quay tròn.<br>
+        Tình yêu là điều khiến hành trình ấy trở nên đáng giá.
+      </p>
+      <div class="date-seal reveal">
+        <span>15</span>
+        <div><small>Tháng</small><strong>06</strong><small>2026</small></div>
+      </div>
+    </section>
+
+    <section class="story section" id="story">
+      <div class="story-photo reveal" data-photo="story" aria-label="Ảnh cưới của Hòa và Mai"></div>
+      <div class="story-copy">
+        <p class="eyebrow reveal">Our love story</p>
+        <h2 class="section-title reveal">Từ một lời chào<br>đến <em>một đời bên nhau</em></h2>
+        <p class="reveal">
+          Chúng mình gặp nhau vào một chiều rất đỗi bình thường, để rồi cùng nhau
+          viết nên những ngày tháng thật đặc biệt. Sau những chuyến đi, những lần
+          sẻ chia và vô vàn tiếng cười, chúng mình quyết định gọi nhau là gia đình.
+        </p>
+        <div class="signature reveal">Hòa & Mai</div>
+      </div>
+    </section>
+
+    <section class="countdown-section section" aria-label="Đếm ngược đến ngày cưới">
+      <p class="eyebrow reveal">Counting every moment</p>
+      <h2 class="section-title reveal">Chỉ còn một chút nữa thôi</h2>
+      <div class="countdown reveal">
+        <div><strong id="days">000</strong><span>Ngày</span></div>
+        <i></i>
+        <div><strong id="hours">00</strong><span>Giờ</span></div>
+        <i></i>
+        <div><strong id="minutes">00</strong><span>Phút</span></div>
+        <i></i>
+        <div><strong id="seconds">00</strong><span>Giây</span></div>
+      </div>
+    </section>
+
+    <section class="event section" id="event">
+      <div class="section-heading reveal">
+        <p class="eyebrow">Wedding day</p>
+        <h2 class="section-title">Hẹn bạn tại ngày vui</h2>
+        <p>Sự hiện diện của bạn là món quà quý giá nhất dành cho chúng mình.</p>
+      </div>
+      <div class="event-grid">
+        <article class="event-card reveal">
+          <div class="event-number">01</div>
+          <p class="eyebrow">Lễ thành hôn</p>
+          <h3>Nhà trai</h3>
+          <time>09:00 · Thứ Hai</time>
+          <p class="event-date">15.06.2026</p>
+          <div class="event-divider"></div>
+          <strong>Tư gia nhà trai</strong>
+          <p>Vạn Toàn, Đông Quan<br>Hưng Yên</p>
+          <a class="text-link" href="https://www.google.com/maps/search/?api=1&amp;query=Vạn+Toàn,+Đông+Quan,+Hưng+Yên" target="_blank" rel="noreferrer">Xem bản đồ <span>↗</span></a>
+        </article>
+        <article class="event-card event-card-featured reveal">
+          <div class="event-number">02</div>
+          <p class="eyebrow">Lễ vu quy</p>
+          <h3>Nhà gái</h3>
+          <time>17:30 · Thứ Hai</time>
+          <p class="event-date">15.06.2026</p>
+          <div class="event-divider"></div>
+          <strong>Tư gia nhà gái</strong>
+          <p>Mạo Khê, Đông Triều<br>Quảng Ninh</p>
+          <a class="text-link" href="https://www.google.com/maps/search/?api=1&amp;query=Mạo+Khê,+Đông+Triều,+Quảng+Ninh" target="_blank" rel="noreferrer">Xem bản đồ <span>↗</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section class="gallery section" id="gallery">
+      <div class="section-heading reveal">
+        <p class="eyebrow">Captured with love</p>
+        <h2 class="section-title">Khoảnh khắc của chúng mình</h2>
+      </div>
+      <div class="gallery-grid">
+        <button class="gallery-item gallery-item-tall reveal" data-photo="gallery1" data-position="72% 44%" aria-label="Xem ảnh cưới 1"></button>
+        <button class="gallery-item gallery-item-wide reveal" data-photo="gallery2" data-position="34% 38%" aria-label="Xem ảnh cưới 2"></button>
+        <blockquote class="gallery-quote reveal">
+          <span>“</span>
+          <p>And suddenly,<br>all the love songs<br>were about you.</p>
+        </blockquote>
+        <button class="gallery-item reveal" data-photo="gallery3" data-position="64% 72%" aria-label="Xem ảnh cưới 3"></button>
+      </div>
+    </section>
+
+    <section class="rsvp section" id="rsvp">
+      <div class="rsvp-copy">
+        <p class="eyebrow reveal">Will you join us?</p>
+        <h2 class="section-title reveal">Bạn sẽ đến<br>chung vui cùng<br>chúng mình chứ?</h2>
+        <p class="reveal">Vui lòng xác nhận trước ngày 10.06.2026 để chúng mình có thể chuẩn bị đón tiếp bạn chu đáo nhất.</p>
+      </div>
+      <form class="rsvp-form reveal" id="rsvp-form">
+        <label>
+          Tên của bạn
+          <input type="text" name="name" placeholder="Nhập họ và tên" required>
+        </label>
+        <fieldset>
+          <legend>Bạn sẽ tham dự chứ?</legend>
+          <label class="radio-option">
+            <input type="radio" name="attendance" value="yes" checked>
+            <span>Vâng, tôi sẽ đến</span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="attendance" value="no">
+            <span>Rất tiếc, tôi không thể đến</span>
+          </label>
+        </fieldset>
+        <label>
+          Số khách tham dự
+          <select name="guests">
+            <option value="1">1 khách</option>
+            <option value="2">2 khách</option>
+            <option value="3">3 khách</option>
+            <option value="4">4 khách</option>
+          </select>
+        </label>
+        <label>
+          Lời nhắn gửi
+          <textarea name="message" rows="3" placeholder="Gửi lời chúc đến cô dâu chú rể..."></textarea>
+        </label>
+        <button class="button button-dark" type="submit">Gửi xác nhận</button>
+        <p class="form-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <p class="eyebrow">Thank you</p>
+    <div class="footer-names"><span data-groom>Hòa</span> <i>&</i> <span data-bride>Mai</span></div>
+    <p>Hẹn gặp bạn trong ngày hạnh phúc của chúng mình</p>
+    <a href="#home" aria-label="Trở về đầu trang">↑</a>
+  </footer>
+
+  <dialog class="lightbox">
+    <button type="button" aria-label="Đóng ảnh">×</button>
+    <img alt="Khoảnh khắc cưới của Hòa và Mai">
+  </dialog>
+
+  <input class="direct-photo-input" type="file" accept="image/*" aria-label="Chọn ảnh cưới">
+  <button class="photo-editor-toggle" type="button" aria-label="Thay ảnh cưới" hidden>Thay ảnh</button>
+  <dialog class="photo-editor">
+    <div class="photo-editor-header">
+      <div>
+        <p class="eyebrow">Ảnh của chúng mình</p>
+        <h2>Chọn ảnh từ máy</h2>
+      </div>
+      <button class="photo-editor-close" type="button" aria-label="Đóng">×</button>
+    </div>
+    <p class="photo-editor-note">Ảnh được lưu trên trình duyệt của thiết bị này. Nên dùng ảnh JPG hoặc WebP dưới 5 MB.</p>
+    <div class="photo-editor-grid">
+      <div class="photo-picker">
+        <span>Ảnh bìa</span>
+        <button type="button" data-photo-picker="hero">Chọn ảnh</button>
+        <input type="file" accept="image/*" data-photo-input="hero">
+      </div>
+      <div class="photo-picker">
+        <span>Ảnh câu chuyện</span>
+        <button type="button" data-photo-picker="story">Chọn ảnh</button>
+        <input type="file" accept="image/*" data-photo-input="story">
+      </div>
+      <div class="photo-picker">
+        <span>Thư viện 1</span>
+        <button type="button" data-photo-picker="gallery1">Chọn ảnh</button>
+        <input type="file" accept="image/*" data-photo-input="gallery1">
+      </div>
+      <div class="photo-picker">
+        <span>Thư viện 2</span>
+        <button type="button" data-photo-picker="gallery2">Chọn ảnh</button>
+        <input type="file" accept="image/*" data-photo-input="gallery2">
+      </div>
+      <div class="photo-picker">
+        <span>Thư viện 3</span>
+        <button type="button" data-photo-picker="gallery3">Chọn ảnh</button>
+        <input type="file" accept="image/*" data-photo-input="gallery3">
+      </div>
+    </div>
+    <p class="photo-editor-status" role="status"></p>
+    <button class="button photo-editor-reset" type="button">Xóa toàn bộ ảnh</button>
+  </dialog>
+</body>
+</html>
